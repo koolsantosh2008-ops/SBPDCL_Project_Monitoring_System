@@ -16,7 +16,11 @@ export const PROJECT_COLS = `
   f.paid_cr AS "spentCr", f.approved_cr AS "approvedBillsCr", f.pending_cr AS "pendingBillsCr",
   p.start_date AS "startDate", p.target_date AS "targetDate",
   m.physical, m.planned, m.status, p.lifecycle, p.updated_at AS "updatedAt",
-  COALESCE(fs.n, 0)::int AS "siteCount", fs.district, fs.lat, fs.lng`
+  COALESCE(fs.n, 0)::int AS "siteCount", fs.district, fs.lat, fs.lng,
+  (SELECT x.q FROM (
+     SELECT outcome AS q, inspected_on + created_at::time AS at FROM inspections WHERE project_id = p.id
+     UNION ALL SELECT quality, reviewed_at FROM submissions WHERE project_id = p.id AND quality IS NOT NULL
+   ) x ORDER BY x.at DESC LIMIT 1) AS "latestQuality"`
 
 export const PROJECT_FROM = `
   FROM projects p
@@ -154,10 +158,6 @@ export default async function projectRoutes(app: FastifyInstance) {
       one(`SELECT p.description, p.loa_number AS "loaNumber", p.loa_date AS "loaDate", p.loa_media_id AS "loaMediaId",
                   (SELECT COUNT(*)::int FROM media WHERE project_id = p.id AND bill_id IS NULL AND id IS DISTINCT FROM p.loa_media_id) AS "mediaCount",
                   (SELECT COUNT(*)::int FROM inspections WHERE project_id = p.id) AS "inspectionCount",
-                  (SELECT q FROM (
-                     SELECT outcome AS q, inspected_on + created_at::time AS at FROM inspections WHERE project_id = p.id
-                     UNION ALL SELECT quality, reviewed_at FROM submissions WHERE project_id = p.id AND quality IS NOT NULL
-                   ) x ORDER BY at DESC LIMIT 1) AS "latestQuality",
                   (SELECT string_agg(u.login_id, ', ' ORDER BY u.login_id) FROM users u
                      WHERE u.role = 'OFFICER' AND u.is_active AND u.division_id = p.division_id) AS "eeeLogins"
            FROM projects p WHERE p.id = $1`, [id]),

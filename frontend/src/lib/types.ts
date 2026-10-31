@@ -136,6 +136,7 @@ export interface Project {
   lifecycle: string
   updatedAt: string
   siteCount: number
+  latestQuality: Quality | null // latest rating from an engineer check or inspection
   district: string | null // of the first site
   lat: number | null
   lng: number | null
@@ -180,7 +181,6 @@ export interface ProjectDetail extends Project {
   loaUrl: string | null
   mediaCount: number
   inspectionCount: number
-  latestQuality: Quality | null
   eeeLogins: string | null
   milestones: Milestone[]
   sites: Site[]
@@ -338,8 +338,6 @@ export interface Dashboard {
   delayed: Project[]
   recent: { id: string; ref: string; status: SubmissionStatus; submittedAt: string; delta: number; siteName: string; projectId: string; projectName: string; agencyName: string }[]
   recentProjects: Project[]
-  quality: { quality: Quality; count: number }[]
-  issues: { quality: Quality; at: string; source: string; projectId: string; projectName: string; site: string | null; note: string }[]
 }
 
 export interface AuditRow {

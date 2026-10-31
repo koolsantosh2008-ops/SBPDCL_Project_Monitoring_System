@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Activity, AlertTriangle, ArrowUpRight, Banknote, ChevronDown, ClipboardCheck, FolderKanban, MapPin, Search } from 'lucide-react'
+import { Activity, ArrowUpRight, Banknote, ChevronDown, ClipboardCheck, FolderKanban, MapPin, Search } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useUser } from '@/lib/auth'
 import { useApi } from '@/lib/useApi'
 import { QUALITY, SERIES } from '@/lib/theme'
-import type { Dashboard as D, Project, Quality, Site, User } from '@/lib/types'
-import { cr, date } from '@/lib/format'
+import type { Dashboard as D, Project, Site, User } from '@/lib/types'
+import { cr } from '@/lib/format'
 import { Card, CardHeader, ErrorState, Loading, PageHeader, Progress, StatusBadge, inputCls } from '@/components/ui'
 import { ChartTooltip, Legend, StatTile, animate, axisProps, gridProps } from '@/components/charts'
 
@@ -44,10 +44,7 @@ export default function Dashboard() {
         <StatTile label="Overall progress" value={`${k.physical}%`} sub={`Planned by today: ${k.planned}%`} icon={<Activity size={20} />} accent={SERIES[6]} />
         <ActionTile user={user} k={k} />
       </div>
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <WorkDone d={d} />
-        <QualityCard d={d} />
-      </div>
+      <WorkDone d={d} />
       {projects.error ? <ErrorState error={projects.error} onRetry={projects.reload} /> : !projects.data ? <Loading /> : <ProjectProgress items={projects.data.items} />}
     </div>
   )
@@ -58,7 +55,7 @@ function WorkDone({ d }: { d: D }) {
   const total = d.kpis.awardedCr || 1
   const rows = d.monthly.map((m) => ({ month: m.month, planned: +((m.planned / total) * 100).toFixed(1), actual: +((m.actual / total) * 100).toFixed(1) }))
   return (
-    <Card className="xl:col-span-2">
+    <Card>
       <CardHeader title="Work done" subtitle="% of total work — planned vs approved, last 12 months" action={<Legend items={[{ label: 'Planned', color: '#7587a8', dashed: true }, { label: 'Done (approved)', color: SERIES[0] }]} />} />
       <div className="h-[260px] px-2 pb-4 pt-4">
         <ResponsiveContainer>
@@ -72,41 +69,6 @@ function WorkDone({ d }: { d: D }) {
             <Area isAnimationActive={animate} type="monotone" dataKey="actual" name="Done (approved)" stroke={SERIES[0]} strokeWidth={2.5} fill="url(#wd)" dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
-      </div>
-    </Card>
-  )
-}
-
-// Ratings from engineers' progress checks and inspections.
-function QualityCard({ d }: { d: D }) {
-  const order: Quality[] = ['GOOD', 'SATISFACTORY', 'UNSATISFACTORY']
-  const count = (q: Quality) => d.quality.find((x) => x.quality === q)?.count ?? 0
-  const total = order.reduce((t, q) => t + count(q), 0)
-  return (
-    <Card>
-      <CardHeader title="Quality of work" subtitle={`${total} rating${total !== 1 ? 's' : ''} from progress checks and inspections`} />
-      <div className="space-y-3 px-5 pt-4">
-        {order.map((q) => (
-          <div key={q}>
-            <div className="mb-1 flex justify-between text-sm"><span className="font-medium text-ink-700">{QUALITY[q].label}</span><b className="tabular-nums text-ink-900">{count(q)}</b></div>
-            <div className="h-2 rounded-full bg-ink-100"><div className="h-full rounded-full" style={{ width: `${total ? (count(q) / total) * 100 : 0}%`, background: QUALITY[q].color }} /></div>
-          </div>
-        ))}
-      </div>
-      <div className="px-5 pb-5 pt-5">
-        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-400">Unsatisfactory — needs action</div>
-        {d.issues.length === 0 ? <div className="text-sm text-ink-400">None.</div> : (
-          <ul className="space-y-2">
-            {d.issues.map((i, n) => (
-              <li key={n}>
-                <Link to={`/projects/${i.projectId}`} className="block rounded-lg p-2 hover:bg-ink-50">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-ink-800"><AlertTriangle size={13} className="shrink-0 text-red-600" /> <span className="line-clamp-1">{i.projectName}</span></div>
-                  <div className="line-clamp-1 text-xs text-ink-400">{i.site ? `${i.site} · ` : ''}{i.source} · {date(i.at)}</div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </Card>
   )
@@ -135,7 +97,7 @@ function ProjectProgress({ items }: { items: Project[] }) {
       <ul className="divide-y divide-ink-50 px-2 pb-2">
         {shown.map((p) => (
           <li key={p.id}>
-            <button onClick={() => setOpen(open === p.id ? undefined : p.id)} aria-expanded={open === p.id} className="grid w-full grid-cols-1 items-center gap-x-6 gap-y-2 rounded-xl px-3 py-3.5 text-left hover:bg-ink-50 md:grid-cols-[minmax(0,1fr)_260px_110px_20px]">
+            <button onClick={() => setOpen(open === p.id ? undefined : p.id)} aria-expanded={open === p.id} className="grid w-full grid-cols-1 items-center gap-x-6 gap-y-2 rounded-xl px-3 py-3.5 text-left hover:bg-ink-50 md:grid-cols-[minmax(0,1fr)_260px_200px_20px]">
               <div className="min-w-0">
                 <div className="line-clamp-1 font-semibold text-ink-900">{p.name}</div>
                 <div className="line-clamp-1 text-xs text-ink-400">{p.scheme} · {p.agencyName} · {p.siteCount} site{p.siteCount !== 1 && 's'}</div>
@@ -144,7 +106,10 @@ function ProjectProgress({ items }: { items: Project[] }) {
                 <div className="mb-1 flex justify-between text-xs tabular-nums"><b className="text-ink-900">{p.physical}% done</b><span className="text-ink-400">plan {p.planned}%</span></div>
                 <Progress value={p.physical} planned={p.planned} size="sm" />
               </div>
-              <div><StatusBadge status={p.status} /></div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <StatusBadge status={p.status} />
+                {p.latestQuality && <span className={clsx('rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset', QUALITY[p.latestQuality].chip)} title="Latest quality rating (engineer check or inspection)">{QUALITY[p.latestQuality].label}</span>}
+              </div>
               <ChevronDown size={18} className={clsx('hidden text-ink-400 transition md:block', open === p.id && 'rotate-180')} />
             </button>
             {open === p.id && <SectionBreakdown projectId={p.id} />}

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
 import {
   Banknote, BarChart3, Building2, Receipt, CheckCheck, ChevronDown, ClipboardCheck, FileBarChart, FolderKanban, Landmark, LayoutDashboard, ListChecks, LogOut, Map, Menu, Search, ShieldCheck, Upload, X, Zap,
 } from 'lucide-react'
 import { useAuth, useUser } from '@/lib/auth'
 import { Logo } from '@/components/ui'
+import { SiteHeader } from '@/components/header'
 import { api } from '@/lib/api'
 import type { BillStatus, Role, SubmissionStatus } from '@/lib/types'
 
@@ -94,18 +95,7 @@ export default function AppShell() {
 
   return (
     <div className="min-h-screen bg-ink-50">
-      <header className="sticky top-0 z-30 h-16 border-b-2 border-volt-500 bg-ink-950 text-white">
-        <div className="flex h-full items-center gap-3 px-3 sm:px-5">
-          <button className="rounded-lg p-2 text-ink-200 hover:bg-white/10 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={22} /></button>
-          <Link to="/" className="flex min-w-0 items-center gap-3 lg:w-[232px]">
-            <Logo size={40} className="ring-2 ring-white/20" />
-            <div className="min-w-0">
-              <div className="font-display text-base font-extrabold leading-tight tracking-tight">SBPDCL</div>
-              <div className="truncate text-[11px] font-medium text-volt-400">Project Monitoring System</div>
-            </div>
-          </Link>
-          <div className="hidden h-8 w-px bg-white/15 xl:block" />
-          <div className="hidden text-xs leading-tight text-ink-300 xl:block">South Bihar Power Distribution<br />Company Ltd.</div>
+      <SiteHeader before={<button className="rounded-lg p-2 text-ink-200 hover:bg-white/10 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={22} /></button>}>
           <form
             className="relative ml-auto hidden w-full max-w-sm md:block"
             onSubmit={(e) => {
@@ -142,8 +132,7 @@ export default function AppShell() {
               </div>
             )}
           </div>
-        </div>
-      </header>
+      </SiteHeader>
 
       <aside className="fixed bottom-0 left-0 top-16 z-20 hidden w-64 lg:block">{sidebar(false)}</aside>
       {open && (

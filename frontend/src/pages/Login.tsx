@@ -4,11 +4,12 @@ import clsx from 'clsx'
 import { ArrowRight, Building2, Eye, EyeOff, HardHat, KeyRound, Loader2, Lock, Mail, ShieldCheck, UserCog } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { Logo, inputCls } from '@/components/ui'
+import { inputCls } from '@/components/ui'
+import { SiteHeader } from '@/components/header'
 
 // Seeded demo accounts (backend/db/seed.ts) — shown only in development builds.
 const DEMO = [
-  { label: 'EEE', icon: UserCog, login: 'eee@sherghati', hint: 'Officer · Sherghati division — approves bills' },
+  { label: 'EEE', icon: UserCog, login: 'eee@sherghati', hint: 'Officer · Sherghati division — approves progress & bills' },
   { label: 'AEE / JEE', icon: HardHat, login: 'aee@sherghati', hint: 'Engineer · Sherghati subdivision — reviews progress' },
   { label: 'Agency', icon: Building2, login: 'amit@shaktiinfra', hint: 'Shakti Infra Services — submits progress & bills' },
   { label: 'Admin', icon: ShieldCheck, login: 'admin', hint: 'IT Cell — users, masters, disbursement' },
@@ -118,24 +119,21 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-screen bg-white">
+    <div className="min-h-screen bg-white">
+    <SiteHeader>
+      <div className="ml-auto hidden text-xs text-ink-400 sm:block">Authorised users only</div>
+    </SiteHeader>
+    <div className="flex min-h-[calc(100vh-4rem)]">
       <section className="relative hidden w-[55%] overflow-hidden bg-ink-950 lg:flex lg:flex-col">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(56,189,248,.16),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(245,158,11,.18),transparent_55%)]" />
         <div className="absolute inset-0 opacity-[.07] [background-image:linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] [background-size:44px_44px]" />
-        <div className="relative z-10 flex items-center gap-3 p-10">
-          <Logo size={56} className="ring-2 ring-white/15" />
-          <div>
-            <div className="font-display text-lg font-extrabold text-white">South Bihar Power Distribution Company Ltd</div>
-            <div className="text-xs text-ink-400">Government of Bihar Undertaking</div>
-          </div>
-        </div>
-        <div className="relative z-10 px-10 pt-6">
+        <div className="relative z-10 px-10 pt-12">
           <div className="inline-flex items-center gap-2 rounded-full border border-volt-500/30 bg-volt-500/10 px-3 py-1 text-xs font-medium text-volt-300">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-volt-400" /> Project Monitoring System
           </div>
           <h1 className="mt-5 max-w-xl font-display text-[44px] font-extrabold leading-[1.08] tracking-tight text-white">
             Every pole, every feeder,<br />
-            <span className="bg-gradient-to-r from-volt-300 via-volt-400 to-grid-400 bg-clip-text text-transparent">every rupee — verified.</span>
+            <span className="bg-gradient-to-r from-volt-300 via-volt-400 to-grid-400 bg-clip-text text-transparent">every site — verified.</span>
           </h1>
           <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-ink-300">
             Agencies submit geo-tagged progress from site. SBPDCL engineers verify. Officers approve. One trusted record from field to boardroom.
@@ -157,15 +155,10 @@ export default function Login() {
       </section>
 
       <section className="flex flex-1 flex-col">
-        <div className="flex items-center gap-3 p-6 lg:hidden">
-          <Logo size={44} />
-          <div className="font-display font-extrabold text-ink-900">SBPDCL · PMS</div>
-        </div>
         <div className="flex flex-1 items-center justify-center px-6 py-10">
           <div className="w-full max-w-[420px] animate-rise">
             {!challenge ? (
               <>
-                <Logo size={72} className="mb-5 hidden shadow-card lg:block" />
                 <h2 className="font-display text-3xl font-extrabold tracking-tight text-ink-900">Welcome back</h2>
                 <p className="mt-2 text-sm text-ink-500">Use your post login (e.g. <span className="font-mono">aee@sherghati</span>), email or employee ID.</p>
 
@@ -257,6 +250,7 @@ export default function Login() {
           © {new Date().getFullYear()} SBPDCL · <a href="https://www.sbpdcl.co.in" className="hover:text-ink-700">sbpdcl.co.in</a> · Helpdesk 1912
         </div>
       </section>
+    </div>
     </div>
   )
 }
