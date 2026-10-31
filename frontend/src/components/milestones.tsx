@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Lock, Plus, Trash2 } from 'lucide-react'
 import type { MilestoneDraft } from '@/lib/types'
 import { pointsTotal } from '@/lib/milestones'
-import { date } from '@/lib/format'
+import { date, today as todayLocal } from '@/lib/format'
 import { Button, inputCls } from './ui'
 
 export type PlanRow = MilestoneDraft & { locked?: boolean } // locked = has progress history, cannot be removed
@@ -61,7 +61,7 @@ export function PlanTimeline({ rows, start, target, progress }: { rows: Mileston
   const s = new Date(start).getTime()
   const span = Math.max(1, new Date(target).getTime() - s)
   const pos = (d: string) => Math.max(0, Math.min(100, ((new Date(d).getTime() - s) / span) * 100))
-  const today = pos(new Date().toISOString().slice(0, 10))
+  const today = pos(todayLocal())
   return (
     <div className="mt-4 rounded-xl bg-ink-50/70 p-3">
       <div className="mb-2 flex justify-between text-[11px] text-ink-400"><span>{date(start)}</span><span>Planned timeline</span><span>{date(target)}</span></div>

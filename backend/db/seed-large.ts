@@ -146,9 +146,9 @@ const REJECT_REMARKS = ['Site visit found work not as claimed.', 'Evidence photo
 const BILL_RETURN = ['Measurement book copy not attached.', 'GST invoice amount does not match the claim. Please correct.']
 const INSPECTION_NOTES: [string, string][] = [
   ['SATISFACTORY', 'Work quality satisfactory. Labour PPE compliance good.'],
-  ['MINOR_ISSUES', 'Danger boards missing on 3 poles. Agency instructed to install within 7 days.'],
-  ['MINOR_ISSUES', 'Earthing pit covers missing at two DT locations.'],
-  ['MAJOR_ISSUES', 'Conductor sag exceeds permissible limit between P-14 and P-17. Re-stringing required.'],
+  ['SATISFACTORY', 'Danger boards missing on 3 poles. Agency instructed to install within 7 days.'],
+  ['SATISFACTORY', 'Earthing pit covers missing at two DT locations.'],
+  ['UNSATISFACTORY', 'Conductor sag exceeds permissible limit between P-14 and P-17. Re-stringing required.'],
 ]
 const fill = (s: string) => s.replace(/\{n\}/g, () => String(int(1, 9))).replace('{m}', String(int(10, 19)))
 

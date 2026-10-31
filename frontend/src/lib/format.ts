@@ -16,3 +16,6 @@ export function ago(s: string, now = new Date()) {
   if (d === 1) return 'yesterday'
   return `${d} days ago`
 }
+
+/** Today's date (YYYY-MM-DD) on the user's own clock, for date inputs. */
+export const today = () => new Date().toLocaleDateString('en-CA')

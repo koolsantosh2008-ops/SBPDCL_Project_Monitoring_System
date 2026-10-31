@@ -5,7 +5,7 @@ import { AlertTriangle, Banknote, CheckCircle2, FileText, Inbox, Loader2, Plus, 
 import { api, ApiError } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import type { BillStatus } from '@/lib/types'
-import { ago, date, dateTime, inr } from '@/lib/format'
+import { ago, date, dateTime, inr, today } from '@/lib/format'
 import { BillBadge, Button, Card, Empty, ErrorState, Field, Loading, Modal, PageHeader, inputCls } from '@/components/ui'
 import { UploadButtons, UploadGrid, useUploads } from '@/components/uploader'
 
@@ -98,7 +98,7 @@ function BillDetail({ id, mode, onChange }: { id: string; mode: Mode; onChange: 
   const [remark, setRemark] = useState('')
   const [amount, setAmount] = useState('')
   const [paymentRef, setPaymentRef] = useState('')
-  const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10))
+  const [paidOn, setPaidOn] = useState(today())
   const [busy, setBusy] = useState<BillStatus | null>(null)
   const [actionError, setActionError] = useState('')
   const docs = useUploads(() => (b ? { projectId: b.projectId, caption: `Correction ${b.agencyBillNo}` } : null))
@@ -242,7 +242,7 @@ function BillDetail({ id, mode, onChange }: { id: string; mode: Mode; onChange: 
 
 function NewBill({ projectId, onClose, onCreated }: { projectId?: string; onClose: () => void; onCreated: () => void }) {
   const projects = useApi(() => api.projects({ pageSize: 500, sort: 'name' }))
-  const [f, setF] = useState({ projectId: projectId ?? '', agencyBillNo: '', billDate: new Date().toISOString().slice(0, 10), periodFrom: '', periodTo: '', amount: '', description: '' })
+  const [f, setF] = useState({ projectId: projectId ?? '', agencyBillNo: '', billDate: today(), periodFrom: '', periodTo: '', amount: '', description: '' })
   const project = projects.data?.items.find((p) => p.id === f.projectId)
   const docs = useUploads(() => (f.projectId ? { projectId: f.projectId, caption: `Bill ${f.agencyBillNo}` } : null))
   const [busy, setBusy] = useState(false)

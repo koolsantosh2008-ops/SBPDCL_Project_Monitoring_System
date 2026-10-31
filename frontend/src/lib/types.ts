@@ -29,6 +29,7 @@ export interface AdminUser extends User {
 }
 
 export type ProjectStatus = 'ON_TRACK' | 'AT_RISK' | 'DELAYED' | 'COMPLETED' | 'NOT_STARTED' | 'ON_HOLD'
+export type Quality = 'GOOD' | 'SATISFACTORY' | 'UNSATISFACTORY'
 export type SubmissionStatus = 'SUBMITTED' | 'VERIFIED' | 'RETURNED' | 'APPROVED' | 'REJECTED'
 export type BillStatus = 'SUBMITTED' | 'VERIFIED' | 'RETURNED' | 'APPROVED' | 'REJECTED' | 'PAID'
 
@@ -179,6 +180,7 @@ export interface ProjectDetail extends Project {
   loaUrl: string | null
   mediaCount: number
   inspectionCount: number
+  latestQuality: Quality | null
   eeeLogins: string | null
   milestones: Milestone[]
   sites: Site[]
@@ -222,7 +224,8 @@ export interface MediaItem {
 export interface Inspection {
   id: string
   date: string
-  outcome: 'SATISFACTORY' | 'MINOR_ISSUES' | 'MAJOR_ISSUES'
+  outcome: Quality
+  photos: MediaItem[]
   notes: string
   inspector: string
   designation: string | null
@@ -260,6 +263,7 @@ export interface Submission {
   reviewedBy: string | null
   reviewerLogin: string | null
   approvedBy: string | null
+  quality: Quality | null
   mediaCount: number
 }
 
@@ -334,6 +338,8 @@ export interface Dashboard {
   delayed: Project[]
   recent: { id: string; ref: string; status: SubmissionStatus; submittedAt: string; delta: number; siteName: string; projectId: string; projectName: string; agencyName: string }[]
   recentProjects: Project[]
+  quality: { quality: Quality; count: number }[]
+  issues: { quality: Quality; at: string; source: string; projectId: string; projectName: string; site: string | null; note: string }[]
 }
 
 export interface AuditRow {

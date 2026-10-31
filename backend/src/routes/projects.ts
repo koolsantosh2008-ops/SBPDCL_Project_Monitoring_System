@@ -136,6 +136,10 @@ export default async function projectRoutes(app: FastifyInstance) {
       one(`SELECT p.description, p.loa_number AS "loaNumber", p.loa_date AS "loaDate", p.loa_media_id AS "loaMediaId",
                   (SELECT COUNT(*)::int FROM media WHERE project_id = p.id AND bill_id IS NULL AND id IS DISTINCT FROM p.loa_media_id) AS "mediaCount",
                   (SELECT COUNT(*)::int FROM inspections WHERE project_id = p.id) AS "inspectionCount",
+                  (SELECT q FROM (
+                     SELECT outcome AS q, inspected_on + created_at::time AS at FROM inspections WHERE project_id = p.id
+                     UNION ALL SELECT quality, reviewed_at FROM submissions WHERE project_id = p.id AND quality IS NOT NULL
+                   ) x ORDER BY at DESC LIMIT 1) AS "latestQuality",
                   (SELECT string_agg(u.login_id, ', ' ORDER BY u.login_id) FROM users u
                      WHERE u.role = 'OFFICER' AND u.is_active AND u.division_id = p.division_id) AS "eeeLogins"
            FROM projects p WHERE p.id = $1`, [id]),
@@ -159,7 +163,7 @@ export default async function projectRoutes(app: FastifyInstance) {
               CASE WHEN mo.d - 31 <= CURRENT_DATE THEN
                 ROUND((SELECT COALESCE(SUM(ms.weight * (s.reported_progress - s.previous_progress) / 100 * st.weight / sw.total), 0)
                        FROM submissions s JOIN milestones ms ON ms.id = s.milestone_id JOIN project_sites st ON st.id = s.site_id
-                       WHERE s.project_id = $1 AND s.status = 'APPROVED' AND s.reviewed_at::date <= mo.d), 1)
+                       WHERE s.project_id = $1 AND s.status = 'APPROVED' AND COALESCE(s.approved_at, s.reviewed_at)::date <= mo.d), 1)
               END AS actual
        FROM months mo, sw ORDER BY mo.d`,
       [id, project.startDate, project.targetDate],
@@ -175,12 +179,14 @@ export default async function projectRoutes(app: FastifyInstance) {
   app.get('/projects/:id/inspections', async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params)
     await loadScopedProject(req, id)
-    return q(
+    const rows = await q<{ id: string }>(
       `SELECT i.id, i.inspected_on AS date, i.outcome, i.notes, u.name AS inspector, u.designation, s.name AS site
        FROM inspections i JOIN users u ON u.id = i.inspector_id LEFT JOIN project_sites s ON s.id = i.site_id
-       WHERE i.project_id = $1 ORDER BY i.inspected_on DESC`,
+       WHERE i.project_id = $1 ORDER BY i.inspected_on DESC, i.created_at DESC`,
       [id],
     )
+    const photos = await listMedia(app, 'project_id = $1 AND inspection_id IS NOT NULL', [id])
+    return rows.map((r) => ({ ...r, photos: photos.filter((m) => m.inspectionId === r.id) }))
   })
 
   // Projects are registered by IT Cell (Admin) from the Letter of Award.

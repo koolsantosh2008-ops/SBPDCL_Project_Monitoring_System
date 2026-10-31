@@ -1,4 +1,10 @@
-import type { BillStatus, ProjectStatus, SubmissionStatus } from './types'
+import type { BillStatus, ProjectStatus, Quality, SubmissionStatus } from './types'
+
+export const QUALITY: Record<Quality, { label: string; chip: string; color: string }> = {
+  GOOD: { label: 'Good', chip: 'bg-green-50 text-green-700 ring-green-600/20', color: '#16a34a' },
+  SATISFACTORY: { label: 'Satisfactory', chip: 'bg-sky-50 text-sky-700 ring-sky-600/20', color: '#0284c7' },
+  UNSATISFACTORY: { label: 'Unsatisfactory', chip: 'bg-red-50 text-red-700 ring-red-600/20', color: '#dc2626' },
+}
 
 // Validated data-viz palette (dataviz reference instance). Categorical slots are
 // assigned in fixed order; status colours are reserved for status only.

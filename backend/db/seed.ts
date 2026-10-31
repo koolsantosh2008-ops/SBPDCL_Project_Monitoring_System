@@ -266,7 +266,7 @@ for (const P of PROJECTS) {
 
   // One inspection, and one plan revision (EOT) where specified
   await exec(`INSERT INTO inspections (project_id, site_id, inspector_id, inspected_on, outcome, notes) VALUES ($1,$2,$3,$4,$5,$6)`,
-    [project, sites[0].id, sec[P.sites[0].section].aee, iso(ago(15)), 'MINOR_ISSUES', 'Danger boards missing on 3 poles; agency told to fix within 7 days.'])
+    [project, sites[0].id, sec[P.sites[0].section].aee, iso(ago(15)), 'SATISFACTORY', 'Danger boards missing on 3 poles; agency told to fix within 7 days.'])
   if (P.eot) {
     const oldTarget = new Date(target.getTime() - P.eot * DAY)
     const after = plan.map((m, i) => ({ id: ms[i].id, name: m.name, weight: m.weight, plannedStart: m.start, plannedEnd: m.end, criteria: m.criteria }))
@@ -284,10 +284,11 @@ async function addSubmission(project: string, siteId: string, S: SiteSpec, m: { 
   const rAt = new Date(Math.min(at.getTime() + 2 * DAY, NOW.getTime() - 7200000))
   const aAt = new Date(Math.min(rAt.getTime() + DAY, NOW.getTime() - 3600000))
   const s = (await one<{ id: string }>(
-    `INSERT INTO submissions (project_id, site_id, milestone_id, submitted_by, previous_progress, reported_progress, remarks, status, geo_match, reviewed_by, reviewed_at, review_mode, approved_by, approved_at, submitted_at, updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
+    `INSERT INTO submissions (project_id, site_id, milestone_id, submitted_by, previous_progress, reported_progress, remarks, status, geo_match, reviewed_by, reviewed_at, review_mode, approved_by, approved_at, submitted_at, updated_at, quality)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
     [project, siteId, m.id, agencyUser, from, to, remarks, status, !offsite, reviewed ? reviewer : null, reviewed ? rAt : null, reviewed ? mode : null,
-     approved ? approver : null, approved ? aAt : null, at, approved ? aAt : reviewed ? rAt : at])).id
+     approved ? approver : null, approved ? aAt : null, at, approved ? aAt : reviewed ? rAt : at,
+     approved || status === 'VERIFIED' ? (counts.submissions % 5 === 3 ? 'SATISFACTORY' : 'GOOD') : null])).id
   counts.submissions++
   const ev = async (fromS: string | null, toS: string, actor: string, when: Date, remark: string | null = null) => {
     await exec(`INSERT INTO submission_events (submission_id, from_status, to_status, actor_id, actor_name, remark, at) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [s, fromS, toS, actor, names.get(actor), remark, when])

@@ -8,6 +8,7 @@ import { audit } from '../services/audit.js'
 import { signMediaUrl } from '../services/media.js'
 import { bucketFor, FileTooLargeError, storage } from '../services/storage.js'
 import { loadScopedProject } from './projects.js'
+import { todayIST } from '../lib/dates.js'
 
 const MAX_BYTES = 25 * 1024 * 1024
 const ALLOWED: Record<string, { kind: 'PHOTO' | 'VIDEO' | 'DOCUMENT'; ext: string }> = {
@@ -156,12 +157,12 @@ export default async function mediaRoutes(app: FastifyInstance) {
         projectId: z.string().uuid(),
         siteId: z.string().uuid().optional(),
         inspectedOn: z.string().date(),
-        outcome: z.enum(['SATISFACTORY', 'MINOR_ISSUES', 'MAJOR_ISSUES']),
+        outcome: z.enum(['GOOD', 'SATISFACTORY', 'UNSATISFACTORY']),
         notes: z.string().trim().min(10).max(4000),
         mediaIds: z.array(z.string().uuid()).max(10).default([]),
       })
       .parse(req.body)
-    if (b.inspectedOn > new Date().toISOString().slice(0, 10)) throw badRequest('Inspection date cannot be in the future')
+    if (b.inspectedOn > todayIST()) throw badRequest('Inspection date cannot be in the future')
     const r = await tx(async (c) => {
       await loadScopedProject(req, b.projectId, c)
       if (b.siteId && !(await one(`SELECT 1 FROM project_sites WHERE id = $1 AND project_id = $2`, [b.siteId, b.projectId], c))) {

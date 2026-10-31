@@ -7,7 +7,7 @@ import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { PROJECT_STATUS } from '@/lib/theme'
 import type { ProjectStatus } from '@/lib/types'
-import { cr, date } from '@/lib/format'
+import { date } from '@/lib/format'
 import { Button, Card, Empty, ErrorState, Loading, PageHeader, Progress, StatusBadge, inputCls } from '@/components/ui'
 
 const STATUSES: ProjectStatus[] = ['ON_TRACK', 'AT_RISK', 'DELAYED', 'COMPLETED', 'NOT_STARTED']
@@ -46,7 +46,7 @@ export default function Projects() {
       <PageHeader
         eyebrow="Capital works"
         title="Projects"
-        subtitle={data ? `${data.total} project${data.total !== 1 ? 's' : ''} · ${cr(+data.sanctionedCr.toFixed(1))} sanctioned` : ' '}
+        subtitle={data ? `${data.total} project${data.total !== 1 ? 's' : ''}` : ' '}
         actions={user.role === 'ADMIN' && (
           <>
             <Link to="/projects/import"><Button variant="secondary"><FileSpreadsheet size={16} /> Import from Excel</Button></Link>
@@ -119,7 +119,7 @@ export default function Projects() {
             <table className="w-full min-w-[1000px] text-sm">
               <thead className="bg-ink-50/70">
                 <tr className="text-left text-xs uppercase tracking-wide text-ink-400">
-                  {['Project', 'Scheme', 'Agency / division', 'Awarded · paid', 'Progress vs plan', 'Target', 'Status'].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}
+                  {['Project', 'Scheme', 'Agency / division', 'Progress vs plan', 'Target', 'Status'].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -131,7 +131,6 @@ export default function Projects() {
                     </td>
                     <td className="px-4 py-3.5"><span className="rounded-md bg-ink-50 px-2 py-0.5 text-xs font-semibold text-ink-700 ring-1 ring-inset ring-ink-100" title={p.schemeName}>{p.scheme}</span></td>
                     <td className="px-4 py-3.5 text-ink-600">{p.agencyName}<div className="text-xs text-ink-400">{p.circle} · {p.division}</div></td>
-                    <td className="px-4 py-3.5 tabular-nums"><div className="font-semibold text-ink-800">{cr(+p.awardedCr.toFixed(2))}</div><div className="text-xs text-ink-400">{Math.round((p.spentCr / p.awardedCr) * 100)}% paid</div></td>
                     <td className="w-52 px-4 py-3.5">
                       <div className="mb-1 flex justify-between text-xs"><span className="font-semibold text-ink-800">{p.physical}%</span><span className="text-ink-400">plan {p.planned}%</span></div>
                       <Progress value={p.physical} planned={p.planned} size="sm" />
@@ -156,7 +155,7 @@ export default function Projects() {
               <div className="mt-1 flex items-center gap-1 text-xs text-ink-400"><MapPin size={12} /> {p.division} division · {p.siteCount} site{p.siteCount !== 1 && 's'}</div>
               <div className="mt-5 flex items-end justify-between">
                 <div><div className="text-xs text-ink-400">Physical</div><div className="font-display text-2xl font-extrabold text-ink-900">{p.physical}%</div></div>
-                <div className="text-right"><div className="text-xs text-ink-400">Awarded · paid</div><div className="font-semibold text-ink-800">{cr(+p.awardedCr.toFixed(2))} · {Math.round((p.spentCr / p.awardedCr) * 100)}%</div></div>
+                <div className="text-right"><div className="text-xs text-ink-400">Planned by today</div><div className="font-semibold text-ink-800">{p.planned}%</div></div>
               </div>
               <div className="mt-3"><Progress value={p.physical} planned={p.planned} /></div>
               <div className="mt-4 flex items-center justify-between border-t border-ink-50 pt-3 text-xs text-ink-400">

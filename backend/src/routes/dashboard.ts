@@ -22,7 +22,17 @@ export default async function dashboardRoutes(app: FastifyInstance) {
     const siteCond = siteScope(req.user, p2, 'st')
     const v2 = p2.values
 
-    const [kpis, byStatus, byCircle, byScheme, monthly, delayed, recent, recentProjects] = await Promise.all([
+    // Quality of work: engineers' ratings on verified progress, plus inspections.
+    const ratings = (scopeSql: string) => `
+      SELECT s.quality, s.reviewed_at AS at, 'Progress check' AS source, p.id AS "projectId", p.name AS "projectName", st.name AS site, s.remarks AS note
+      FROM submissions s JOIN projects p ON p.id = s.project_id JOIN project_sites st ON st.id = s.site_id
+      WHERE s.quality IS NOT NULL AND ${scopeSql}
+      UNION ALL
+      SELECT i.outcome, i.inspected_on + i.created_at::time, 'Inspection', p.id, p.name, st.name, i.notes
+      FROM inspections i JOIN projects p ON p.id = i.project_id LEFT JOIN project_sites st ON st.id = i.site_id
+      WHERE ${scopeSql}`
+
+    const [kpis, byStatus, byCircle, byScheme, monthly, delayed, recent, recentProjects, quality, issues] = await Promise.all([
       one(
         `WITH x AS (${scopedFrom(scope2)})
          SELECT COUNT(*)::int AS "projectCount",
@@ -93,7 +103,9 @@ export default async function dashboardRoutes(app: FastifyInstance) {
          JOIN agencies a ON a.id = p.agency_id
          WHERE ${scope2} AND ${siteCond} AND s.source = 'FIELD' ORDER BY s.submitted_at DESC LIMIT 8`, v2),
       q(`SELECT ${PROJECT_COLS} ${PROJECT_FROM} WHERE ${scope} ORDER BY p.updated_at DESC LIMIT 6`, v),
+      q(`SELECT quality, COUNT(*)::int AS count FROM (${ratings(scope)}) r GROUP BY quality`, v),
+      q(`SELECT * FROM (${ratings(scope)}) r WHERE quality = 'UNSATISFACTORY' ORDER BY at DESC LIMIT 5`, v),
     ])
-    return { kpis, byStatus, byCircle, byScheme, monthly, delayed, recent, recentProjects }
+    return { kpis, byStatus, byCircle, byScheme, monthly, delayed, recent, recentProjects, quality, issues }
   })
 }

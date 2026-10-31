@@ -5,6 +5,7 @@ import { type Db, one, q } from '../db.js'
 import { badRequest, conflict, forbidden } from '../lib/errors.js'
 import { audit } from './audit.js'
 import { distributeProgress } from './milestones.js'
+import { todayIST } from '../lib/dates.js'
 
 // Indian financial year starting April: Oct 2026 → FY 2026-27 → "26"
 const fyOf = (d: Date) => (d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1) % 100
@@ -74,7 +75,7 @@ export async function createProject(c: pg.PoolClient, req: FastifyRequest, b: Pr
   const total = b.milestones.reduce((s, m) => s + m.weight, 0)
   if (Math.abs(total - 100) > 0.01) throw badRequest(`Milestone weights must add up to 100 (currently ${total})`)
   if (b.targetDate < b.startDate) throw badRequest('Target date is before start date')
-  if (b.loaDate > new Date().toISOString().slice(0, 10)) throw badRequest('LOA date cannot be in the future')
+  if (b.loaDate > todayIST()) throw badRequest('LOA date cannot be in the future')
   if (await one(`SELECT 1 FROM projects WHERE lower(loa_number) = lower($1)`, [b.loaNumber], c)) throw conflict(`A project with LOA ${b.loaNumber} is already registered`)
   if (b.awardedCr > b.sanctionedCr * 1.25) throw badRequest('Awarded value is more than 25% above the sanctioned cost — please check')
   if (b.openingPaidCr > b.awardedCr) throw badRequest('Amount already paid exceeds the awarded value')
@@ -138,7 +139,7 @@ export async function createProject(c: pg.PoolClient, req: FastifyRequest, b: Pr
     msIds.push(r!.id)
   }
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayIST()
   for (const [i, s] of b.sites.entries()) {
     const site = await one<{ id: string }>(
       `INSERT INTO project_sites (project_id, seq, name, section_id, district_id, lat, lng, geofence_m, weight)

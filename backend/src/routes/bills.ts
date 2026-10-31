@@ -8,6 +8,7 @@ import type { Role } from '../lib/types.js'
 import { audit } from '../services/audit.js'
 import { listMedia } from '../services/media.js'
 import { loadScopedProject } from './projects.js'
+import { todayIST } from '../lib/dates.js'
 
 // Bills: agency submits → engineer (JEE/AEE of the project's sites) verifies →
 // officer (EEE/ESE) approves → admin disburses.
@@ -122,7 +123,7 @@ export default async function billRoutes(app: FastifyInstance) {
       amountClaimed: z.number().positive().max(1e11),
       documentIds: z.array(z.string().uuid()).min(1, 'Attach the bill / invoice and measurement sheet').max(10),
     }).parse(req.body)
-    if (b.billDate > new Date().toISOString().slice(0, 10)) throw badRequest('Bill date cannot be in the future')
+    if (b.billDate > todayIST()) throw badRequest('Bill date cannot be in the future')
     if (b.periodFrom && b.periodTo && b.periodTo < b.periodFrom) throw badRequest('Bill period ends before it starts')
     const created = await tx(async (c) => {
       const project = await loadScopedProject(req, b.projectId, c)
@@ -204,7 +205,7 @@ export default async function billRoutes(app: FastifyInstance) {
       }
       if (body.to === 'PAID') {
         if (!body.paymentRef || !body.paidOn) throw badRequest('Payment reference and payment date are required')
-        if (body.paidOn > new Date().toISOString().slice(0, 10)) throw badRequest('Payment date cannot be in the future')
+        if (body.paidOn > todayIST()) throw badRequest('Payment date cannot be in the future')
         amount = body.amountPaid ?? b.amountApproved!
         if (amount > b.amountApproved!) throw badRequest('Cannot disburse more than the officer approved')
         add('amount_paid = ?', amount)

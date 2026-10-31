@@ -73,7 +73,7 @@ export async function transition(
   req: FastifyRequest,
   s: Locked,
   to: SubmissionStatus,
-  opts: { remark?: string; version: number; reviewMode?: 'SITE_VISIT' | 'DESK'; reviewMediaIds?: string[]; reportedProgress?: number; remarks?: string; mediaIds?: string[] },
+  opts: { remark?: string; version: number; reviewMode?: 'SITE_VISIT' | 'DESK'; quality?: 'GOOD' | 'SATISFACTORY' | 'UNSATISFACTORY'; reviewMediaIds?: string[]; reportedProgress?: number; remarks?: string; mediaIds?: string[] },
 ) {
   const rule = RULES.find((r) => r.to === to && r.from.includes(s.status) && r.role === req.user.role)
   if (!rule) throw forbidden(`A ${req.user.role.toLowerCase()} cannot move a submission from ${s.status} to ${to}`)
@@ -90,6 +90,10 @@ export async function transition(
     add('reviewed_by = ?', req.user.id)
     sets.push('reviewed_at = now()')
     add('review_mode = ?', opts.reviewMode)
+    if (to === 'VERIFIED') {
+      if (!opts.quality) throw badRequest('Rate the quality of work: good, satisfactory or unsatisfactory', 'QUALITY_REQUIRED')
+      add('quality = ?', opts.quality)
+    }
     // Engineer's own site photos are kept with the submission as review evidence.
     if (opts.reviewMediaIds?.length) {
       const r = await q(

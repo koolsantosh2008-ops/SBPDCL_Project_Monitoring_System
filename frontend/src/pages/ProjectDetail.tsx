@@ -4,22 +4,22 @@ import clsx from 'clsx'
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { CircleMarker, MapContainer, Popup, TileLayer, Tooltip as MapTip, useMapEvents } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-import { ArrowLeft, Building2, CalendarClock, CheckCircle2, Circle, ClipboardList, Clock, ExternalLink, FileText, Image as ImageIcon, Landmark, MapPin, Pencil, Plus, Receipt, Upload, X } from 'lucide-react'
+import { ArrowLeft, Building2, Loader2, CalendarClock, CheckCircle2, Circle, ClipboardList, Clock, ExternalLink, FileText, Image as ImageIcon, Landmark, MapPin, Pencil, Plus, Receipt, Upload, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { useUser } from '@/lib/auth'
 import { useApi } from '@/lib/useApi'
 import { TILES } from '@/lib/map'
-import { SERIES } from '@/lib/theme'
-import type { MediaItem, OfficeCircle, PlanRevision, ProjectDetail as Detail } from '@/lib/types'
-import { cr, date, dateTime, inr } from '@/lib/format'
+import { QUALITY, SERIES } from '@/lib/theme'
+import type { MediaItem, OfficeCircle, PlanRevision, ProjectDetail as Detail, Quality } from '@/lib/types'
+import { cr, date, dateTime, inr, today as todayLocal } from '@/lib/format'
 import { BillBadge, Button, Card, CardHeader, Empty, ErrorState, Field, Loading, MediaTile, Modal, Progress, StatusBadge, SubmissionBadge, inputCls } from '@/components/ui'
 import { ChartTooltip, Gauge, Legend, animate, axisProps, gridProps } from '@/components/charts'
 import { OfficePicker, type OfficeValue } from '@/components/office'
 import { MilestonePlanEditor, PlanTimeline, type PlanRow } from '@/components/milestones'
 import { pointsTotal } from '@/lib/milestones'
+import { UploadButtons, UploadGrid, getLocation, useUploads } from '@/components/uploader'
 
 const TABS = ['Overview', 'Sites', 'Milestones', 'Evidence', 'Updates', 'Bills', 'Inspections'] as const
-const OUTCOME_CHIP = { SATISFACTORY: 'bg-green-50 text-green-700 ring-green-600/20', MINOR_ISSUES: 'bg-amber-50 text-amber-700 ring-amber-600/25', MAJOR_ISSUES: 'bg-red-50 text-red-700 ring-red-600/20' }
 
 export default function ProjectDetail() {
   const { id } = useParams() as { id: string }
@@ -29,11 +29,12 @@ export default function ProjectDetail() {
   const [editing, setEditing] = useState(false)
   const [addingSite, setAddingSite] = useState(false)
   const [revising, setRevising] = useState(false)
+  const [inspecting, setInspecting] = useState(false)
 
   const { data: p, error, loading, reload } = useApi(() => api.project(id), [id])
   const { data: curve } = useApi(() => api.projectCurve(id), [id])
   const { data: media } = useApi(() => api.projectMedia(id), [id])
-  const { data: insp } = useApi(() => api.projectInspections(id), [id])
+  const { data: insp, reload: reloadInsp } = useApi(() => api.projectInspections(id), [id])
   const { data: subs } = useApi(() => api.submissions({ projectId: id, limit: 300 }), [id])
   const { data: bills } = useApi(() => api.bills({ projectId: id }), [id])
   const { data: revisions, reload: reloadRevisions } = useApi(() => api.planRevisions(id), [id])
@@ -85,8 +86,8 @@ export default function ProjectDetail() {
         <div className="relative mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
           {[
             { l: 'Physical progress', v: `${p.physical}%`, s: `Plan ${p.planned}% · across ${p.sites.length} site${p.sites.length !== 1 ? 's' : ''}` },
-            { l: 'Awarded value', v: cr(+p.awardedCr.toFixed(2)), s: `Sanctioned ${cr(+p.sanctionedCr.toFixed(2))}` },
-            { l: 'Disbursed to agency', v: cr(+p.spentCr.toFixed(2)), s: `${Math.round((p.spentCr / p.awardedCr) * 100)}% of awarded` },
+            { l: 'Sites complete', v: `${p.sites.filter((s) => s.physical >= 100).length} / ${p.sites.length}`, s: 'all milestones done' },
+            { l: 'Quality of work', v: p.latestQuality ? QUALITY[p.latestQuality].label : 'Not rated', s: `Latest rating · ${p.inspectionCount} inspection${p.inspectionCount !== 1 ? 's' : ''}` },
             { l: daysLeft >= 0 ? 'Days remaining' : 'Days overdue', v: Math.abs(daysLeft), s: `Target ${date(p.targetDate)}` },
           ].map((k) => (
             <div key={k.l} className="rounded-2xl border border-white/10 bg-white/[.04] p-4 backdrop-blur">
@@ -132,19 +133,10 @@ export default function ProjectDetail() {
             </div>
           </Card>
           <Card className="p-5">
-            <h3 className="font-display text-[15px] font-bold text-ink-900">Physical vs financial</h3>
+            <h3 className="font-display text-[15px] font-bold text-ink-900">Physical progress</h3>
             <div className="mt-5 flex justify-around">
-              <Gauge value={p.physical} label="Physical" color={SERIES[0]} size={108} />
-              <Gauge value={(p.spentCr / p.awardedCr) * 100} label="Paid of awarded" color={SERIES[2]} size={108} />
-            </div>
-            <div className="mt-5 space-y-2 border-t border-ink-50 pt-4 text-sm">
-              {[
-                ['Value of approved work', cr(+workDoneCr.toFixed(2))],
-                ['Bills approved', cr(+p.approvedBillsCr.toFixed(2))],
-                ['Disbursed', cr(+p.spentCr.toFixed(2))],
-                ['Bills awaiting approval', cr(+p.pendingBillsCr.toFixed(2))],
-              ].map(([k, v]) => <div key={k} className="flex justify-between gap-4"><span className="text-ink-400">{k}</span><span className="font-semibold tabular-nums text-ink-800">{v}</span></div>)}
-              {p.approvedBillsCr > workDoneCr + 0.01 && <div className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">Bills approved exceed the value of approved work by {cr(+(p.approvedBillsCr - workDoneCr).toFixed(2))}.</div>}
+              <Gauge value={p.physical} label="Done" color={SERIES[0]} size={108} />
+              <Gauge value={p.planned} label="Planned by today" color="#7587a8" size={108} />
             </div>
             <div className="mt-4 space-y-2 border-t border-ink-50 pt-4 text-sm">
               {[
@@ -318,6 +310,14 @@ export default function ProjectDetail() {
 
       {tab === 'Bills' && (
         <Card>
+          <div className="grid grid-cols-2 gap-4 border-b border-ink-100 p-5 text-sm sm:grid-cols-4">
+            {[
+              ['Value of approved work', cr(+workDoneCr.toFixed(2))],
+              ['Bills approved', cr(+p.approvedBillsCr.toFixed(2))],
+              ['Disbursed', cr(+p.spentCr.toFixed(2))],
+              ['Bills awaiting approval', cr(+p.pendingBillsCr.toFixed(2))],
+            ].map(([k, v]) => <div key={k}><div className="text-xs text-ink-400">{k}</div><div className="mt-0.5 font-semibold tabular-nums text-ink-800">{v}</div></div>)}
+          </div>
           {!bills ? <Loading /> : bills.length === 0 ? <Empty title="No bills yet" icon={<Receipt size={22} />} /> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-sm">
@@ -341,16 +341,18 @@ export default function ProjectDetail() {
 
       {tab === 'Inspections' && (
         <Card>
-          {!insp ? <Loading /> : insp.length === 0 ? <Empty title="No inspections logged" icon={<ClipboardList size={22} />} /> : (
+          <CardHeader title="Inspections" subtitle="Quality of work checked at site by SBPDCL engineers and officers" action={(user.role === 'ENGINEER' || user.role === 'OFFICER') && <Button onClick={() => setInspecting(true)}><Plus size={16} /> Record inspection</Button>} />
+          {!insp ? <Loading /> : insp.length === 0 ? <Empty title="No inspections yet" icon={<ClipboardList size={22} />} /> : (
             <ul className="divide-y divide-ink-50">
               {insp.map((i) => (
                 <li key={i.id} className="flex flex-col gap-2 p-5 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
+                  <div className="min-w-0">
                     <div className="font-semibold text-ink-900">{i.inspector} <span className="font-normal text-ink-400">· {i.designation}{i.site && ` · ${i.site}`}</span></div>
                     <div className="mt-1 text-sm text-ink-600">{i.notes}</div>
+                    {i.photos.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{i.photos.map((m) => <button key={m.id} onClick={() => setLightbox(m)} className="w-24"><MediaTile m={m} compact /></button>)}</div>}
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
-                    <span className={clsx('rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ring-1 ring-inset', OUTCOME_CHIP[i.outcome])}>{i.outcome.replace('_', ' ').toLowerCase()}</span>
+                    <span className={clsx('rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset', QUALITY[i.outcome].chip)}>{QUALITY[i.outcome].label}</span>
                     <span className="text-sm text-ink-400">{date(i.date)}</span>
                   </div>
                 </li>
@@ -362,6 +364,7 @@ export default function ProjectDetail() {
 
       {editing && <EditProject p={p} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload() }} />}
       {revising && <RevisePlan p={p} onClose={() => setRevising(false)} onSaved={() => { setRevising(false); reload(); reloadRevisions() }} />}
+      {inspecting && <RecordInspection p={p} onClose={() => setInspecting(false)} onSaved={() => { setInspecting(false); reloadInsp(); reload() }} />}
       {addingSite && <AddSite p={p} onClose={() => setAddingSite(false)} onSaved={() => { setAddingSite(false); reload() }} />}
 
       {lightbox && (
@@ -541,6 +544,66 @@ function RevisePlan({ p, onClose, onSaved }: { p: Detail; onClose: () => void; o
       <MilestonePlanEditor rows={rows} onChange={setRows} start={p.startDate} target={target} />
       <div className="mt-4"><Field label="Reason for revision *" hint="e.g. EOT approved vide letter no. …, scope reduced at Kesari, points re-balanced as per HQ"><textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} /></Field></div>
       {error && <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+    </Modal>
+  )
+}
+
+function RecordInspection({ p, onClose, onSaved }: { p: Detail; onClose: () => void; onSaved: () => void }) {
+  const today = todayLocal()
+  const [siteId, setSiteId] = useState(p.sites[0]?.id ?? '')
+  const [on, setOn] = useState(today)
+  const [quality, setQuality] = useState<Quality | null>(null)
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const site = p.sites.find((s) => s.id === siteId)
+  const uploads = useUploads(() => ({ projectId: p.id, siteId: siteId || undefined, caption: `Inspection · ${site?.name ?? p.name}` }), getLocation)
+
+  const save = async () => {
+    if (!quality) return setErr('Choose the quality of work.')
+    if (notes.trim().length < 10) return setErr('Write what you found (at least 10 characters).')
+    setBusy(true)
+    setErr('')
+    try {
+      await api.createInspection({ projectId: p.id, siteId: siteId || undefined, inspectedOn: on, outcome: quality, notes: notes.trim(), mediaIds: uploads.done })
+      onSaved()
+    } catch (e) {
+      setErr((e as ApiError).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Record inspection" onClose={onClose}>
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Site / village">
+            <select id="insp-site" value={siteId} onChange={(e) => setSiteId(e.target.value)} className={inputCls}>
+              {p.sites.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.section}</option>)}
+            </select>
+          </Field>
+          <Field label="Date of visit"><input id="insp-date" type="date" max={today} value={on} onChange={(e) => setOn(e.target.value)} className={inputCls} /></Field>
+        </div>
+        <div>
+          <div className="mb-2 text-sm font-medium text-ink-700">Quality of work</div>
+          <div className="grid grid-cols-3 gap-2">
+            {(Object.keys(QUALITY) as Quality[]).map((q) => (
+              <button key={q} type="button" onClick={() => setQuality(q)} className={clsx('rounded-xl border p-2.5 text-sm font-semibold', quality === q ? clsx('ring-1', QUALITY[q].chip) : 'border-ink-200 text-ink-700 hover:border-ink-300')}>{QUALITY[q].label}</button>
+            ))}
+          </div>
+        </div>
+        <Field label="What did you find?">
+          <textarea id="insp-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} placeholder="e.g. Pole foundations and earthing proper; danger boards missing on 3 poles." />
+        </Field>
+        <UploadButtons onFiles={(f) => uploads.add(f, 6)} accept="image/jpeg,image/png,image/webp,image/heic,video/mp4" />
+        <UploadGrid files={uploads.files} onRemove={uploads.remove} />
+        {err && <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button onClick={save} disabled={busy || uploads.busy}>{busy && <Loader2 size={16} className="animate-spin" />} Save inspection</Button>
+        </div>
+      </div>
     </Modal>
   )
 }

@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
-import { Activity, ArrowUpRight, Banknote, ChevronDown, ClipboardCheck, FolderKanban, MapPin, Search } from 'lucide-react'
+import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Activity, AlertTriangle, ArrowUpRight, Banknote, ChevronDown, ClipboardCheck, FolderKanban, MapPin, Search } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useUser } from '@/lib/auth'
 import { useApi } from '@/lib/useApi'
-import { SERIES } from '@/lib/theme'
-import type { Dashboard as D, Project, Site, User } from '@/lib/types'
-import { cr } from '@/lib/format'
+import { QUALITY, SERIES } from '@/lib/theme'
+import type { Dashboard as D, Project, Quality, Site, User } from '@/lib/types'
+import { cr, date } from '@/lib/format'
 import { Card, CardHeader, ErrorState, Loading, PageHeader, Progress, StatusBadge, inputCls } from '@/components/ui'
-import { StatTile } from '@/components/charts'
+import { ChartTooltip, Legend, StatTile, animate, axisProps, gridProps } from '@/components/charts'
 
 export function SchemeProgress({ rows }: { rows: { scheme: string; physical: number; planned: number; projects: number }[] }) {
   return (
@@ -59,8 +60,71 @@ export default function Dashboard() {
         <StatTile label="Overall progress" value={`${k.physical}%`} sub={`Planned by today: ${k.planned}%`} icon={<Activity size={20} />} accent={SERIES[6]} />
         <ActionTile user={user} k={k} />
       </div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <WorkDone d={d} />
+        <QualityCard d={d} />
+      </div>
       {projects.error ? <ErrorState error={projects.error} onRetry={projects.reload} /> : !projects.data ? <Loading /> : <ProjectProgress items={projects.data.items} />}
     </div>
+  )
+}
+
+// Planned vs approved work, as % of the total work in your area, month by month.
+function WorkDone({ d }: { d: D }) {
+  const total = d.kpis.awardedCr || 1
+  const rows = d.monthly.map((m) => ({ month: m.month, planned: +((m.planned / total) * 100).toFixed(1), actual: +((m.actual / total) * 100).toFixed(1) }))
+  return (
+    <Card className="xl:col-span-2">
+      <CardHeader title="Work done" subtitle="% of total work — planned vs approved, last 12 months" action={<Legend items={[{ label: 'Planned', color: '#7587a8', dashed: true }, { label: 'Done (approved)', color: SERIES[0] }]} />} />
+      <div className="h-[260px] px-2 pb-4 pt-4">
+        <ResponsiveContainer>
+          <ComposedChart data={rows} margin={{ top: 10, right: 16, left: -8, bottom: 0 }}>
+            <defs><linearGradient id="wd" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={SERIES[0]} stopOpacity={0.25} /><stop offset="100%" stopColor={SERIES[0]} stopOpacity={0} /></linearGradient></defs>
+            <CartesianGrid {...gridProps} />
+            <XAxis dataKey="month" {...axisProps} />
+            <YAxis {...axisProps} unit="%" width={48} domain={[0, (max: number) => Math.min(100, Math.ceil(max / 10) * 10 || 10)]} />
+            <Tooltip content={<ChartTooltip fmt={(v) => `${v}%`} />} cursor={{ stroke: '#a9b6cf', strokeDasharray: '3 3' }} />
+            <Line isAnimationActive={animate} type="monotone" dataKey="planned" name="Planned" stroke="#7587a8" strokeWidth={2} strokeDasharray="5 4" dot={false} />
+            <Area isAnimationActive={animate} type="monotone" dataKey="actual" name="Done (approved)" stroke={SERIES[0]} strokeWidth={2.5} fill="url(#wd)" dot={false} />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </Card>
+  )
+}
+
+// Ratings from engineers' progress checks and inspections.
+function QualityCard({ d }: { d: D }) {
+  const order: Quality[] = ['GOOD', 'SATISFACTORY', 'UNSATISFACTORY']
+  const count = (q: Quality) => d.quality.find((x) => x.quality === q)?.count ?? 0
+  const total = order.reduce((t, q) => t + count(q), 0)
+  return (
+    <Card>
+      <CardHeader title="Quality of work" subtitle={`${total} rating${total !== 1 ? 's' : ''} from progress checks and inspections`} />
+      <div className="space-y-3 px-5 pt-4">
+        {order.map((q) => (
+          <div key={q}>
+            <div className="mb-1 flex justify-between text-sm"><span className="font-medium text-ink-700">{QUALITY[q].label}</span><b className="tabular-nums text-ink-900">{count(q)}</b></div>
+            <div className="h-2 rounded-full bg-ink-100"><div className="h-full rounded-full" style={{ width: `${total ? (count(q) / total) * 100 : 0}%`, background: QUALITY[q].color }} /></div>
+          </div>
+        ))}
+      </div>
+      <div className="px-5 pb-5 pt-5">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-400">Unsatisfactory — needs action</div>
+        {d.issues.length === 0 ? <div className="text-sm text-ink-400">None.</div> : (
+          <ul className="space-y-2">
+            {d.issues.map((i, n) => (
+              <li key={n}>
+                <Link to={`/projects/${i.projectId}`} className="block rounded-lg p-2 hover:bg-ink-50">
+                  <div className="flex items-center gap-1.5 text-sm font-semibold text-ink-800"><AlertTriangle size={13} className="shrink-0 text-red-600" /> <span className="line-clamp-1">{i.projectName}</span></div>
+                  <div className="line-clamp-1 text-xs text-ink-400">{i.site ? `${i.site} · ` : ''}{i.source} · {date(i.at)}</div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Card>
   )
 }
 

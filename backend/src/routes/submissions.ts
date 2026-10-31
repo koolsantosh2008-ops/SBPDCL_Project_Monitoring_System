@@ -13,7 +13,7 @@ const STATUSES = ['SUBMITTED', 'VERIFIED', 'RETURNED', 'APPROVED', 'REJECTED'] a
 const COLS = `
   s.id, s.ref, s.status, s.version, s.remarks, s.source,
   s.previous_progress AS "previousProgress", s.reported_progress AS "reportedProgress",
-  s.geo_match AS "geoMatch", s.review_mode AS "reviewMode", s.submitted_at AS "submittedAt", s.updated_at AS "updatedAt",
+  s.geo_match AS "geoMatch", s.review_mode AS "reviewMode", s.quality, s.submitted_at AS "submittedAt", s.updated_at AS "updatedAt",
   p.id AS "projectId", p.code AS "projectCode", p.name AS "projectName", sc.short_name AS scheme,
   st.id AS "siteId", st.name AS "siteName", t.section, t.subdivision, t.division, t.circle,
   ms.id AS "milestoneId", ms.name AS "milestoneName",
@@ -138,6 +138,7 @@ export default async function submissionRoutes(app: FastifyInstance) {
         version: z.number().int(),
         remark: z.string().trim().max(2000).optional(),
         reviewMode: z.enum(['SITE_VISIT', 'DESK']).optional(),
+        quality: z.enum(['GOOD', 'SATISFACTORY', 'UNSATISFACTORY']).optional(),
         reviewMediaIds: z.array(z.string().uuid()).max(10).optional(),
         reportedProgress: z.number().min(0).max(100).optional(),
         remarks: z.string().trim().min(10).max(4000).optional(),

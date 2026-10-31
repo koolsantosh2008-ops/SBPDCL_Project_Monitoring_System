@@ -2,7 +2,7 @@
 // refresh token is an httpOnly cookie the browser sends to /api/v1/auth/*.
 import type {
   AdminUser, Agency, AuditRow, Bill, BillDetail, BillStatus, Category, Dashboard, ImportResult, Inspection, MapSite, MediaItem, MilestoneDraft, NewProject, PlanRevision,
-  OfficeCircle, OfficeLevel, Project, ProjectDetail, Role, Scheme, SiteDraft, Submission, SubmissionDetail, SubmissionStatus, User,
+  OfficeCircle, OfficeLevel, Project, ProjectDetail, Role, Scheme, SiteDraft, Submission, SubmissionDetail, SubmissionStatus, Quality, User,
 } from './types'
 
 const BASE = '/api/v1'
@@ -94,6 +94,7 @@ export const api = {
   projectCurve: (id: string) => get<{ label: string; planned: number; actual: number | null }[]>(`/projects/${id}/curve`),
   projectMedia: (id: string) => get<MediaItem[]>(`/projects/${id}/media`),
   projectInspections: (id: string) => get<Inspection[]>(`/projects/${id}/inspections`),
+  createInspection: (b: { projectId: string; siteId?: string; inspectedOn: string; outcome: Quality; notes: string; mediaIds: string[] }) => post<{ id: string }>('/inspections', b),
   sites: () => get<MapSite[]>('/sites'),
   createProject: (b: NewProject) => post<{ id: string; code: string }>('/projects', b),
   addSite: (projectId: string, b: SiteDraft) => post<{ id: string }>(`/projects/${projectId}/sites`, b),
@@ -123,7 +124,7 @@ export const api = {
   submission: (id: string) => get<SubmissionDetail>(`/submissions/${id}`),
   createSubmission: (b: { projectId: string; siteId: string; milestoneId: string; reportedProgress: number; remarks: string; mediaIds: string[] }) =>
     post<{ id: string; ref: string }>('/submissions', b),
-  transition: (id: string, b: { to: SubmissionStatus; version: number; remark?: string; reviewMode?: 'SITE_VISIT' | 'DESK'; reviewMediaIds?: string[]; reportedProgress?: number; remarks?: string; mediaIds?: string[] }) =>
+  transition: (id: string, b: { to: SubmissionStatus; version: number; remark?: string; reviewMode?: 'SITE_VISIT' | 'DESK'; quality?: Quality; reviewMediaIds?: string[]; reportedProgress?: number; remarks?: string; mediaIds?: string[] }) =>
     post<{ ok: true }>(`/submissions/${id}/transition`, b),
 
   // bills

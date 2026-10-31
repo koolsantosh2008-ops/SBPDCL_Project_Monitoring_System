@@ -4,7 +4,8 @@ import clsx from 'clsx'
 import { AlertTriangle, ArrowRight, Building, CheckCircle2, ClipboardCheck, Inbox, Loader2, MapPin, RotateCcw, Send, ShieldCheck, ShieldQuestion, XCircle } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
-import type { SubmissionStatus } from '@/lib/types'
+import type { Quality, SubmissionStatus } from '@/lib/types'
+import { QUALITY } from '@/lib/theme'
 import { ago, dateTime } from '@/lib/format'
 import { Button, Card, Empty, ErrorState, Loading, MediaTile, PageHeader, SubmissionBadge, inputCls } from '@/components/ui'
 import { UploadButtons, UploadGrid, getLocation, useUploads } from '@/components/uploader'
@@ -84,6 +85,7 @@ function Detail({ id, onChange }: { id: string; onChange: () => void }) {
   const { data: s, error, loading, reload } = useApi(() => api.submission(id), [id])
   const [remark, setRemark] = useState('')
   const [reviewMode, setReviewMode] = useState<'SITE_VISIT' | 'DESK' | null>(null)
+  const [quality, setQuality] = useState<Quality | null>(null)
   const [reported, setReported] = useState<number | null>(null)
   const [busy, setBusy] = useState<SubmissionStatus | null>(null)
   const [actionError, setActionError] = useState('')
@@ -97,13 +99,14 @@ function Detail({ id, onChange }: { id: string; onChange: () => void }) {
 
   const act = async (to: SubmissionStatus) => {
     if (isReviewer && !reviewMode) return setActionError('Select whether you visited the site or reviewed at the desk.')
+    if (to === 'VERIFIED' && !quality) return setActionError('Rate the quality of work before forwarding.')
     if ((to === 'RETURNED' || to === 'REJECTED') && remark.trim().length < 5) return setActionError('Please add a remark (at least 5 characters) explaining the reason.')
     setBusy(to)
     setActionError('')
     try {
       await api.transition(s.id, {
         to, version: s.version, remark: remark.trim() || undefined,
-        ...(isReviewer ? { reviewMode: reviewMode!, reviewMediaIds: uploads.done } : {}),
+        ...(isReviewer ? { reviewMode: reviewMode!, reviewMediaIds: uploads.done, ...(to === 'VERIFIED' ? { quality: quality! } : {}) } : {}),
         ...(to === 'SUBMITTED' ? { reportedProgress: reported ?? s.reportedProgress, remarks: remark.trim().length >= 10 ? remark.trim() : undefined, mediaIds: uploads.done } : {}),
       })
       onChange()
@@ -139,6 +142,7 @@ function Detail({ id, onChange }: { id: string; onChange: () => void }) {
           <div className="rounded-xl bg-white p-3 ring-1 ring-ink-100">
             <div className="text-xs text-ink-400">Engineer check</div>
             <div className="mt-0.5 text-sm font-semibold text-ink-800">{s.reviewedBy ? `${s.reviewedBy} · ${s.reviewMode === 'SITE_VISIT' ? 'site visit' : 'desk'}` : 'Not yet'}</div>
+            {s.quality && <span className={clsx('mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset', QUALITY[s.quality].chip)}>Work: {QUALITY[s.quality].label}</span>}
             {s.approvedBy && <div className="text-xs text-ink-500">Approved by {s.approvedBy}</div>}
           </div>
         </div>
@@ -181,6 +185,16 @@ function Detail({ id, onChange }: { id: string; onChange: () => void }) {
                       <button key={v} onClick={() => setReviewMode(v)} className={clsx('rounded-xl border p-3 text-left', reviewMode === v ? 'border-ink-900 bg-ink-50 ring-1 ring-ink-900' : 'border-ink-200 hover:border-ink-300')}>
                         <div className="text-sm font-semibold text-ink-900">{t}</div><div className="text-xs text-ink-500">{d}</div>
                       </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {isReviewer && (
+                <div>
+                  <div className="mb-2 text-sm font-medium text-ink-700">Quality of work</div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(Object.keys(QUALITY) as Quality[]).map((q) => (
+                      <button key={q} onClick={() => setQuality(q)} className={clsx('rounded-xl border p-2.5 text-sm font-semibold', quality === q ? clsx('ring-1', QUALITY[q].chip) : 'border-ink-200 text-ink-700 hover:border-ink-300')}>{QUALITY[q].label}</button>
                     ))}
                   </div>
                 </div>
