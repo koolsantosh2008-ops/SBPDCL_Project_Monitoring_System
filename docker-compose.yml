@@ -1,0 +1,17 @@
+# Local development database. Production uses RDS PostgreSQL 16.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: sbpdcl-db
+    environment:
+      POSTGRES_DB: sbpdcl_pms
+      POSTGRES_USER: sbpdcl
+      POSTGRES_PASSWORD: sbpdcl_dev
+    ports: ["5433:5432"]
+    volumes: [sbpdcl-pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sbpdcl -d sbpdcl_pms"]
+      interval: 3s
+      retries: 20
+volumes:
+  sbpdcl-pgdata:

@@ -1,0 +1,10 @@
+*.log
+.DS_Store
+.aws/
+.env*
+.tools/
+cdk.out/
+dist
+infra/outputs.json
+node_modules
+uploads/
