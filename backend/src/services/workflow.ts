@@ -3,16 +3,20 @@ import type pg from 'pg'
 import { one, q } from '../db.js'
 import { badRequest, conflict, forbidden } from '../lib/errors.js'
 import type { Role } from '../lib/types.js'
+import { assertExecAuthority } from '../lib/auth.js'
 import { audit } from './audit.js'
 
-// Progress: agency submits per site & milestone → engineer (JEE/AEE) approves or returns.
-export type SubmissionStatus = 'SUBMITTED' | 'RETURNED' | 'APPROVED' | 'REJECTED'
-export const OPEN_STATUSES: SubmissionStatus[] = ['SUBMITTED', 'RETURNED']
+// Progress: agency submits per site & milestone → engineer (JEE/AEE) verifies → officer (EEE/ESE/HQ) approves.
+export type SubmissionStatus = 'SUBMITTED' | 'VERIFIED' | 'RETURNED' | 'APPROVED' | 'REJECTED'
+export const OPEN_STATUSES: SubmissionStatus[] = ['SUBMITTED', 'VERIFIED', 'RETURNED']
 
 const RULES: { to: SubmissionStatus; from: SubmissionStatus[]; role: Role; remarkRequired?: boolean }[] = [
-  { to: 'APPROVED', from: ['SUBMITTED'], role: 'ENGINEER' },
+  { to: 'VERIFIED', from: ['SUBMITTED'], role: 'ENGINEER' },
   { to: 'RETURNED', from: ['SUBMITTED'], role: 'ENGINEER', remarkRequired: true },
   { to: 'REJECTED', from: ['SUBMITTED'], role: 'ENGINEER', remarkRequired: true },
+  { to: 'APPROVED', from: ['VERIFIED'], role: 'OFFICER' },
+  { to: 'RETURNED', from: ['VERIFIED'], role: 'OFFICER', remarkRequired: true },
+  { to: 'REJECTED', from: ['VERIFIED'], role: 'OFFICER', remarkRequired: true },
   { to: 'SUBMITTED', from: ['RETURNED'], role: 'AGENCY' }, // resubmission after correction
 ]
 
@@ -75,6 +79,7 @@ export async function transition(
   if (!rule) throw forbidden(`A ${req.user.role.toLowerCase()} cannot move a submission from ${s.status} to ${to}`)
   if (rule.remarkRequired && (opts.remark ?? '').trim().length < 5) throw badRequest('A remark (min 5 characters) is required for this action', 'REMARK_REQUIRED')
   if (s.version !== opts.version) throw conflict('This submission was changed by someone else. Reload and try again.', 'STALE_VERSION')
+  if (req.user.role === 'OFFICER') await assertExecAuthority(req, c, s.projectId, 'approve this progress')
 
   const sets = ['status = $2', 'version = version + 1', 'updated_at = now()']
   const params: unknown[] = [s.id, to]
@@ -113,6 +118,7 @@ export async function transition(
   await q(`UPDATE submissions SET ${sets.join(', ')} WHERE id = $1`, params, c)
 
   if (to === 'APPROVED') {
+    await q(`UPDATE submissions SET approved_by = $2, approved_at = now() WHERE id = $1`, [s.id, req.user.id], c)
     // Only approval changes official progress. GREATEST guards against regressions.
     await q(
       `UPDATE site_progress SET progress = GREATEST(progress, $3::numeric),

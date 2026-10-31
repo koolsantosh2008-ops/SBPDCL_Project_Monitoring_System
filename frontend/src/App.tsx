@@ -53,6 +53,7 @@ export default function App() {
         <Route path="submit" element={<Guard roles={['AGENCY']}><SubmitProgress /></Guard>} />
         <Route path="submissions" element={<Guard roles={['AGENCY']}><WorkflowQueue key="mine" mode="mine" /></Guard>} />
         <Route path="review" element={<Guard roles={['ENGINEER']}><WorkflowQueue key="review" mode="review" /></Guard>} />
+        <Route path="progress-approvals" element={<Guard roles={['OFFICER']}><WorkflowQueue key="approve" mode="approve" /></Guard>} />
         <Route path="bills" element={<Guard roles={['AGENCY']}><Bills key="mine" mode="mine" /></Guard>} />
         <Route path="bill-review" element={<Guard roles={['ENGINEER']}><Bills key="review" mode="review" /></Guard>} />
         <Route path="bill-approvals" element={<Guard roles={['OFFICER']}><Bills key="approve" mode="approve" /></Guard>} />

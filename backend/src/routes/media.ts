@@ -74,12 +74,18 @@ export default async function mediaRoutes(app: FastifyInstance) {
       throw new AppError(413, 'TOO_LARGE', 'File exceeds 25 MB')
     }
 
-    // The same photo must not be reused as evidence for different work.
-    const dup = await one<{ code: string }>(
-      `SELECT p.code FROM media m JOIN projects p ON p.id = m.project_id WHERE m.sha256 = $1 LIMIT 1`, [stored.sha256])
+    // The same photo must not be reused as evidence for different work. Uploads that were never
+    // attached (an abandoned form) don't count, so the agency can pick that photo again.
+    const dup = await one<{ ref: string }>(
+      `SELECT COALESCE(s.ref, b.ref, CASE WHEN m.inspection_id IS NOT NULL THEN 'an inspection' END, 'the LOA of ' || p.code) AS ref
+       FROM media m JOIN projects p ON p.id = m.project_id
+       LEFT JOIN submissions s ON s.id = m.submission_id LEFT JOIN bills b ON b.id = m.bill_id
+       WHERE m.sha256 = $1 AND (m.submission_id IS NOT NULL OR m.bill_id IS NOT NULL OR m.inspection_id IS NOT NULL
+                                OR EXISTS (SELECT 1 FROM projects lp WHERE lp.loa_media_id = m.id))
+       LIMIT 1`, [stored.sha256])
     if (dup) {
       await storage.remove(bucketFor(type.kind), key)
-      throw conflict(`This exact file was already uploaded (project ${dup.code}). Please capture a fresh photo.`, 'DUPLICATE_MEDIA')
+      throw conflict(`This photo is already used as evidence in ${dup.ref}. Please take a new photo.`, 'DUPLICATE_MEDIA')
     }
 
     await tx(async (c) => {

@@ -40,6 +40,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
                    WHERE s.project_id IN (SELECT id FROM x) AND s.status = 'SUBMITTED' AND ${siteCond}) AS "pendingReviews",
                 (SELECT EXTRACT(DAY FROM now() - MIN(s.submitted_at))::int FROM submissions s JOIN project_sites st ON st.id = s.site_id
                    WHERE s.project_id IN (SELECT id FROM x) AND s.status = 'SUBMITTED' AND ${siteCond}) AS "oldestReviewDays",
+                (SELECT COUNT(*)::int FROM submissions s WHERE s.project_id IN (SELECT id FROM x) AND s.status = 'VERIFIED') AS "progressToApprove",
                 (SELECT COUNT(*)::int FROM bills b WHERE b.project_id IN (SELECT id FROM x) AND b.status = 'SUBMITTED') AS "billsToVerify",
                 (SELECT COUNT(*)::int FROM bills b WHERE b.project_id IN (SELECT id FROM x) AND b.status = 'VERIFIED') AS "billsToApprove",
                 (SELECT COUNT(*)::int FROM bills b WHERE b.project_id IN (SELECT id FROM x) AND b.status = 'APPROVED') AS "billsToPay",
@@ -75,13 +76,13 @@ export default async function dashboardRoutes(app: FastifyInstance) {
                 ROUND(COALESCE((SELECT SUM(x.awarded_cr * ms.weight / 100 * (s.reported_progress - s.previous_progress) / 100 * st.weight / sw.total)
                        FROM submissions s JOIN x ON x.id = s.project_id JOIN milestones ms ON ms.id = s.milestone_id
                        JOIN project_sites st ON st.id = s.site_id JOIN sw ON sw.project_id = x.id
-                       WHERE s.status = 'APPROVED' AND s.reviewed_at::date <= mo.d), 0), 1) AS actual,
+                       WHERE s.status = 'APPROVED' AND COALESCE(s.approved_at, s.reviewed_at)::date <= mo.d), 0), 1) AS actual,
                 ROUND(COALESCE((SELECT SUM(b.amount_paid) / 1e7 FROM bills b JOIN x ON x.id = b.project_id
                        WHERE b.status = 'PAID' AND b.paid_on <= mo.d), 0), 1) AS paid,
                 (SELECT COUNT(*) FROM submissions s JOIN x ON x.id = s.project_id
                   WHERE s.source = 'FIELD' AND s.submitted_at >= mo.m AND s.submitted_at < mo.d + 1)::int AS submissions,
                 (SELECT COUNT(*) FROM submissions s JOIN x ON x.id = s.project_id
-                  WHERE s.source = 'FIELD' AND s.status = 'APPROVED' AND s.reviewed_at >= mo.m AND s.reviewed_at < mo.d + 1)::int AS approved
+                  WHERE s.source = 'FIELD' AND s.status = 'APPROVED' AND COALESCE(s.approved_at, s.reviewed_at) >= mo.m AND COALESCE(s.approved_at, s.reviewed_at) < mo.d + 1)::int AS approved
          FROM months mo ORDER BY mo.m`, v),
       q(`SELECT ${PROJECT_COLS} ${PROJECT_FROM} WHERE ${scope} AND m.status = 'DELAYED'
          ORDER BY (m.planned - m.physical) DESC LIMIT 5`, v),

@@ -29,7 +29,7 @@ export interface AdminUser extends User {
 }
 
 export type ProjectStatus = 'ON_TRACK' | 'AT_RISK' | 'DELAYED' | 'COMPLETED' | 'NOT_STARTED' | 'ON_HOLD'
-export type SubmissionStatus = 'SUBMITTED' | 'RETURNED' | 'APPROVED' | 'REJECTED'
+export type SubmissionStatus = 'SUBMITTED' | 'VERIFIED' | 'RETURNED' | 'APPROVED' | 'REJECTED'
 export type BillStatus = 'SUBMITTED' | 'VERIFIED' | 'RETURNED' | 'APPROVED' | 'REJECTED' | 'PAID'
 
 // Office tree: circle → division → subdivision → section
@@ -259,6 +259,7 @@ export interface Submission {
   submittedBy: string
   reviewedBy: string | null
   reviewerLogin: string | null
+  approvedBy: string | null
   mediaCount: number
 }
 
@@ -324,7 +325,7 @@ export interface Dashboard {
     projectCount: number; completed: number; siteCount: number
     sanctionedCr: number; awardedCr: number; spentCr: number; approvedBillsCr: number; pendingBillsCr: number; workDoneCr: number
     physical: number; planned: number
-    pendingReviews: number; oldestReviewDays: number | null; billsToVerify: number; billsToApprove: number; billsToPay: number; toPayCr: number
+    pendingReviews: number; oldestReviewDays: number | null; progressToApprove: number; billsToVerify: number; billsToApprove: number; billsToPay: number; toPayCr: number
   }
   byStatus: { status: ProjectStatus; count: number }[]
   byCircle: ({ id: number; circle: string; total: number; physical: number; financial: number } & Record<ProjectStatus, number>)[]

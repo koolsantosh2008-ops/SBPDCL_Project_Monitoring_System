@@ -8,7 +8,7 @@ import { listMedia } from '../services/media.js'
 import { allowedTransitions, attachMedia, computeGeoMatch, OPEN_STATUSES, transition, type SubmissionStatus } from '../services/workflow.js'
 import { loadScopedProject } from './projects.js'
 
-const STATUSES = ['SUBMITTED', 'RETURNED', 'APPROVED', 'REJECTED'] as const
+const STATUSES = ['SUBMITTED', 'VERIFIED', 'RETURNED', 'APPROVED', 'REJECTED'] as const
 
 const COLS = `
   s.id, s.ref, s.status, s.version, s.remarks, s.source,
@@ -18,7 +18,7 @@ const COLS = `
   st.id AS "siteId", st.name AS "siteName", t.section, t.subdivision, t.division, t.circle,
   ms.id AS "milestoneId", ms.name AS "milestoneName",
   a.id AS "agencyId", a.name AS "agencyName",
-  u.name AS "submittedBy", rv.name AS "reviewedBy", rv.login_id AS "reviewerLogin",
+  u.name AS "submittedBy", rv.name AS "reviewedBy", rv.login_id AS "reviewerLogin", ap.name AS "approvedBy",
   (SELECT COUNT(*)::int FROM media x WHERE x.submission_id = s.id) AS "mediaCount"`
 
 const FROM = `
@@ -30,7 +30,8 @@ const FROM = `
   JOIN section_tree t  ON t.section_id = st.section_id
   JOIN milestones ms   ON ms.id = s.milestone_id
   JOIN users u         ON u.id = s.submitted_by
-  LEFT JOIN users rv   ON rv.id = s.reviewed_by`
+  LEFT JOIN users rv   ON rv.id = s.reviewed_by
+  LEFT JOIN users ap   ON ap.id = s.approved_by`
 
 export default async function submissionRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
@@ -113,7 +114,7 @@ export default async function submissionRoutes(app: FastifyInstance) {
       if (b.reportedProgress <= sp.progress) throw badRequest(`Reported progress must exceed the approved ${sp.progress}%`)
       const open = await one<{ ref: string }>(`SELECT ref FROM submissions WHERE site_id = $1 AND milestone_id = $2 AND status = ANY($3::submission_status[])`,
         [b.siteId, b.milestoneId, OPEN_STATUSES], c)
-      if (open) throw conflict(`${open.ref} is still open for this site and milestone. Wait for the engineer, or correct it if returned.`, 'OPEN_SUBMISSION_EXISTS')
+      if (open) throw conflict(`${open.ref} is still open for this site and milestone. Wait for the review, or correct it if returned.`, 'OPEN_SUBMISSION_EXISTS')
 
       const s = await one<{ id: string; ref: string }>(
         `INSERT INTO submissions (project_id, site_id, milestone_id, submitted_by, previous_progress, reported_progress, remarks)

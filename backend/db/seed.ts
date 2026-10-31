@@ -131,7 +131,7 @@ for (const [name, person, s, gstin] of [
 
 // ---------- projects ----------
 interface SiteSpec { name: string; section: string; district: string; lat: number; lng: number; weight: number; progress: number[] }
-interface Pending { site: number; milestone: number; to: number; status: 'SUBMITTED' | 'RETURNED' | 'REJECTED'; daysAgo: number; offsite?: boolean; remark: string; reviewRemark?: string }
+interface Pending { site: number; milestone: number; to: number; status: 'SUBMITTED' | 'VERIFIED' | 'RETURNED' | 'REJECTED'; daysAgo: number; offsite?: boolean; remark: string; reviewRemark?: string }
 interface BillSpec { no: string; share: number; status: 'SUBMITTED' | 'VERIFIED' | 'APPROVED' | 'PAID'; daysAgo: number }
 const PROJECTS: { scheme: string; name: string; category: string; division: string; agency: string; sanctioned: number; awarded: number; startAgo: number; days: number; loa: string; sites: SiteSpec[]; pending: Pending[]; bills: BillSpec[]; eot?: number }[] = [
   {
@@ -143,7 +143,7 @@ const PROJECTS: { scheme: string; name: string; category: string; division: stri
     ],
     pending: [
       { site: 0, milestone: 2, to: 50, status: 'SUBMITTED', daysAgo: 2, remark: '2.4 km of ACSR Dog conductor strung between P-21 and P-48; sag checked.' },
-      { site: 1, milestone: 1, to: 75, status: 'SUBMITTED', daysAgo: 1, remark: '18 PCC poles erected and concreted on Dobhi–Barachatti road stretch.' },
+      { site: 1, milestone: 1, to: 75, status: 'VERIFIED', daysAgo: 3, remark: '18 PCC poles erected and concreted on Dobhi–Barachatti road stretch.' },
     ],
     bills: [{ no: 'RA-01/2026', share: 0.5, status: 'PAID', daysAgo: 70 }, { no: 'RA-02/2026', share: 0.35, status: 'SUBMITTED', daysAgo: 3 }],
   },
@@ -214,7 +214,7 @@ for (const P of PROJECTS) {
       for (const [n, val] of steps.entries()) {
         const span = Math.min(m.end.getTime(), NOW.getTime() - 6 * DAY) - m.start.getTime()
         const at = new Date(m.start.getTime() + span * ((n + 1) / (steps.length + 0.5)))
-        await addSubmission(project, sid, S, m, ag.user, prev, val, 'APPROVED', at, n % 2 === 0 ? sec[S.section].jee : sec[S.section].aee, n % 2 === 0 ? 'SITE_VISIT' : 'DESK', `Work done as per plan — ${m.name.toLowerCase()} at ${S.name}.`)
+        await addSubmission(project, sid, S, m, ag.user, prev, val, 'APPROVED', at, n % 2 === 0 ? sec[S.section].jee : sec[S.section].aee, div.id, n % 2 === 0 ? 'SITE_VISIT' : 'DESK', `Work done as per plan — ${m.name.toLowerCase()} at ${S.name}.`)
         prev = val
       }
     }
@@ -225,7 +225,7 @@ for (const P of PROJECTS) {
     const site = sites[x.site]
     const m = ms[x.milestone]
     const current = site.spec.progress[x.milestone]
-    await addSubmission(project, site.id, site.spec, m, ag.user, current, x.to, x.status, ago(x.daysAgo, 10), sec[site.spec.section].jee, 'SITE_VISIT', x.remark, x.reviewRemark, x.offsite)
+    await addSubmission(project, site.id, site.spec, m, ag.user, current, x.to, x.status, ago(x.daysAgo, 10), sec[site.spec.section].jee, div.id, 'SITE_VISIT', x.remark, x.reviewRemark, x.offsite)
   }
 
   // Bills (₹) against the value of approved work
@@ -277,20 +277,27 @@ for (const P of PROJECTS) {
 }
 
 async function addSubmission(project: string, siteId: string, S: SiteSpec, m: { id: string; name: string }, agencyUser: string, from: number, to: number,
-  status: 'APPROVED' | 'SUBMITTED' | 'RETURNED' | 'REJECTED', at: Date, reviewer: string, mode: string, remarks: string, reviewRemark?: string, offsite = false) {
+  status: 'APPROVED' | 'VERIFIED' | 'SUBMITTED' | 'RETURNED' | 'REJECTED', at: Date, reviewer: string, approver: string, mode: string, remarks: string, reviewRemark?: string, offsite = false) {
+  // engineer verifies, then the officer approves (only approval counts as progress)
   const reviewed = status !== 'SUBMITTED'
-  const rAt = new Date(Math.min(at.getTime() + 2 * DAY, NOW.getTime() - 3600000))
+  const approved = status === 'APPROVED'
+  const rAt = new Date(Math.min(at.getTime() + 2 * DAY, NOW.getTime() - 7200000))
+  const aAt = new Date(Math.min(rAt.getTime() + DAY, NOW.getTime() - 3600000))
   const s = (await one<{ id: string }>(
-    `INSERT INTO submissions (project_id, site_id, milestone_id, submitted_by, previous_progress, reported_progress, remarks, status, geo_match, reviewed_by, reviewed_at, review_mode, submitted_at, updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
-    [project, siteId, m.id, agencyUser, from, to, remarks, status, !offsite, reviewed ? reviewer : null, reviewed ? rAt : null, reviewed ? mode : null, at, reviewed ? rAt : at])).id
+    `INSERT INTO submissions (project_id, site_id, milestone_id, submitted_by, previous_progress, reported_progress, remarks, status, geo_match, reviewed_by, reviewed_at, review_mode, approved_by, approved_at, submitted_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
+    [project, siteId, m.id, agencyUser, from, to, remarks, status, !offsite, reviewed ? reviewer : null, reviewed ? rAt : null, reviewed ? mode : null,
+     approved ? approver : null, approved ? aAt : null, at, approved ? aAt : reviewed ? rAt : at])).id
   counts.submissions++
   const ev = async (fromS: string | null, toS: string, actor: string, when: Date, remark: string | null = null) => {
     await exec(`INSERT INTO submission_events (submission_id, from_status, to_status, actor_id, actor_name, remark, at) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [s, fromS, toS, actor, names.get(actor), remark, when])
     await audit(when, actor, `submission.${toS.toLowerCase()}`, 'submission', s, { status: toS, remark })
   }
   await ev(null, 'SUBMITTED', agencyUser, at)
-  if (reviewed) await ev('SUBMITTED', status, reviewer, rAt, reviewRemark ?? (mode === 'SITE_VISIT' ? 'Checked on site.' : null))
+  const engineerRemark = reviewRemark ?? (mode === 'SITE_VISIT' ? 'Checked on site.' : null)
+  if (approved || status === 'VERIFIED') await ev('SUBMITTED', 'VERIFIED', reviewer, rAt, engineerRemark)
+  else if (reviewed) await ev('SUBMITTED', status, reviewer, rAt, engineerRemark)
+  if (approved) await ev('VERIFIED', 'APPROVED', approver, aAt)
   const lat = offsite ? S.lat + 0.014 : S.lat + 0.0006, lng = offsite ? S.lng + 0.009 : S.lng - 0.0004
   const caption = `${S.name} · ${m.name}`
   const svg = photoSvg(caption, lat, lng, at, 190 + (photoN * 23) % 60)

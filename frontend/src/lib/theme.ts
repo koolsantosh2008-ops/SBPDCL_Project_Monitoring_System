@@ -16,7 +16,8 @@ export const PROJECT_STATUS: Record<ProjectStatus, { label: string; color: strin
 }
 
 export const SUBMISSION_STATUS: Record<SubmissionStatus, { label: string; chip: string }> = {
-  SUBMITTED: { label: 'Awaiting review', chip: 'bg-sky-50 text-sky-700 ring-sky-600/20' },
+  SUBMITTED: { label: 'With engineer', chip: 'bg-sky-50 text-sky-700 ring-sky-600/20' },
+  VERIFIED: { label: 'Verified · with officer', chip: 'bg-teal-50 text-teal-700 ring-teal-600/20' },
   RETURNED: { label: 'Returned', chip: 'bg-amber-50 text-amber-700 ring-amber-600/25' },
   APPROVED: { label: 'Approved', chip: 'bg-green-50 text-green-700 ring-green-600/20' },
   REJECTED: { label: 'Rejected', chip: 'bg-red-50 text-red-700 ring-red-600/20' },

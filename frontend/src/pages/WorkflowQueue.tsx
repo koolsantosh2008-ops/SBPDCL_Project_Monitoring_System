@@ -9,16 +9,19 @@ import { ago, dateTime } from '@/lib/format'
 import { Button, Card, Empty, ErrorState, Loading, MediaTile, PageHeader, SubmissionBadge, inputCls } from '@/components/ui'
 import { UploadButtons, UploadGrid, getLocation, useUploads } from '@/components/uploader'
 
-// review — engineer (JEE/AEE) reviews agency progress for sites in their area
-// mine   — agency tracks its updates and corrects RETURNED ones
-type Mode = 'review' | 'mine'
+// review  — engineer (JEE/AEE) checks agency progress for sites in their area and forwards it
+// approve — officer (EEE/ESE/HQ) gives the final approval; only then does progress count
+// mine    — agency tracks its updates and corrects RETURNED ones
+type Mode = 'review' | 'approve' | 'mine'
 
-const CONFIG: Record<Mode, { title: string; eyebrow: string; subtitle: string; open: SubmissionStatus[]; closed: SubmissionStatus[] }> = {
-  review: { title: 'Review queue', eyebrow: 'Engineer workspace', subtitle: 'Progress reported by agencies at sites in your area. Visit or check at the desk, then approve or return.', open: ['SUBMITTED'], closed: ['APPROVED', 'RETURNED', 'REJECTED'] },
-  mine: { title: 'My submissions', eyebrow: 'Agency workspace', subtitle: 'Everything you have reported. Returned items need your correction.', open: ['RETURNED', 'SUBMITTED'], closed: ['APPROVED', 'REJECTED'] },
+const CONFIG: Record<Mode, { title: string; subtitle: string; open: SubmissionStatus[]; closed: SubmissionStatus[] }> = {
+  review: { title: 'Progress review', subtitle: 'Check the update, then forward it to the officer or return it to the agency.', open: ['SUBMITTED'], closed: ['VERIFIED', 'APPROVED', 'RETURNED', 'REJECTED'] },
+  approve: { title: 'Progress approvals', subtitle: 'Updates checked by the engineer. Approve to count the progress, or return it.', open: ['VERIFIED'], closed: ['APPROVED', 'REJECTED'] },
+  mine: { title: 'My submissions', subtitle: 'Returned updates need your correction.', open: ['RETURNED', 'SUBMITTED', 'VERIFIED'], closed: ['APPROVED', 'REJECTED'] },
 }
 
 const ACTION: Record<SubmissionStatus, { label: string; icon: typeof CheckCircle2; variant: 'success' | 'secondary' | 'danger' | 'primary' }> = {
+  VERIFIED: { label: 'Verify & forward to officer', icon: Send, variant: 'success' },
   APPROVED: { label: 'Approve', icon: CheckCircle2, variant: 'success' },
   RETURNED: { label: 'Return for correction', icon: RotateCcw, variant: 'secondary' },
   REJECTED: { label: 'Reject', icon: XCircle, variant: 'danger' },
@@ -37,7 +40,7 @@ export default function WorkflowQueue({ mode }: { mode: Mode }) {
 
   return (
     <div>
-      <PageHeader eyebrow={cfg.eyebrow} title={cfg.title} subtitle={cfg.subtitle} />
+      <PageHeader title={cfg.title} subtitle={cfg.subtitle} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[420px_1fr]">
         <Card className="overflow-hidden">
           <div className="flex border-b border-ink-100 p-1.5">
@@ -89,7 +92,7 @@ function Detail({ id, onChange }: { id: string; onChange: () => void }) {
   if (error) return <ErrorState error={error} onRetry={reload} />
   if (loading || !s) return <Card><Loading /></Card>
 
-  const isReviewer = s.allowedActions.includes('APPROVED')
+  const isReviewer = s.allowedActions.includes('VERIFIED') // engineer; the officer only decides
   const resubmit = s.allowedActions.includes('SUBMITTED')
 
   const act = async (to: SubmissionStatus) => {
@@ -134,8 +137,9 @@ function Detail({ id, onChange }: { id: string; onChange: () => void }) {
             </div>
           </div>
           <div className="rounded-xl bg-white p-3 ring-1 ring-ink-100">
-            <div className="text-xs text-ink-400">Reviewed</div>
-            <div className="mt-0.5 text-sm font-semibold text-ink-800">{s.reviewedBy ? `${s.reviewerLogin} · ${s.reviewMode === 'SITE_VISIT' ? 'site visit' : 'desk'}` : 'Not yet'}</div>
+            <div className="text-xs text-ink-400">Engineer check</div>
+            <div className="mt-0.5 text-sm font-semibold text-ink-800">{s.reviewedBy ? `${s.reviewedBy} · ${s.reviewMode === 'SITE_VISIT' ? 'site visit' : 'desk'}` : 'Not yet'}</div>
+            {s.approvedBy && <div className="text-xs text-ink-500">Approved by {s.approvedBy}</div>}
           </div>
         </div>
       </div>
@@ -194,7 +198,7 @@ function Detail({ id, onChange }: { id: string; onChange: () => void }) {
                 </div>
               )}
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-ink-700">{resubmit ? 'What did you correct? (replaces remarks if 10+ characters)' : 'Remark (required to return or reject)'}</label>
+                <label className="mb-1.5 block text-sm font-medium text-ink-700">{resubmit ? 'What did you correct?' : 'Remark (needed to return or reject)'}</label>
                 <textarea rows={3} value={remark} onChange={(e) => setRemark(e.target.value)} className={inputCls} placeholder={resubmit ? 'e.g. Added wide-angle photo of DT plinth.' : 'e.g. Visited 30 Oct. 36 of 38 poles found erected.'} />
               </div>
               {actionError && <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{actionError}</div>}
