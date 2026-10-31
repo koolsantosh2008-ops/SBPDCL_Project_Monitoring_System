@@ -61,7 +61,9 @@ export class PmsStack extends Stack {
       subnetConfiguration: [{ name: 'public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 24 }],
     })
     const sg = new ec2.SecurityGroup(this, 'ApiSg', { vpc, description: 'SBPDCL API: HTTP from CloudFront only', allowAllOutbound: true })
-    sg.addIngressRule(ec2.Peer.prefixList(props.cfPrefixList), ec2.Port.tcp(80), 'CloudFront origin-facing')
+    // One rule for both: the CloudFront prefix list counts as ~55 of a security group's 60 rules.
+    // Listening in this range: 80 (API) and 8080 (pgAdmin, scripts/pgadmin.sh).
+    sg.addIngressRule(ec2.Peer.prefixList(props.cfPrefixList), ec2.Port.tcpRange(80, 8080), 'CloudFront origin-facing: API 80, pgAdmin 8080')
 
     // ---------- Host ----------
     const logGroup = new logs.LogGroup(this, 'ApiLogs', { logGroupName: '/sbpdcl/api', retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY })
@@ -136,6 +138,18 @@ export class PmsStack extends Stack {
           allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
           cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+        },
+        // Read-only data browser for non-technical users; its own login (see scripts/pgadmin.sh).
+        '/pgadmin*': {
+          origin: new origins.HttpOrigin(originHost, {
+            protocolPolicy: cloudfront.OriginProtocolPolicy.HTTP_ONLY,
+            httpPort: 8080,
+            readTimeout: Duration.seconds(60),
+          }),
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+          originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER, // keep the site's Host so pgAdmin redirects stay on it
         },
       },
     })
