@@ -54,6 +54,23 @@ export async function loadScopedProject(req: FastifyRequest, id: string, db?: Db
   return row
 }
 
+export const ReportFilter = z.object({
+  projectId: z.string().uuid().optional(),
+  schemeId: z.coerce.number().optional(),
+  divisionId: z.coerce.number().optional(),
+  sectionId: z.coerce.number().optional(),
+})
+
+/** Report filters on projects (alias p). A section matches projects with at least one site in it. */
+export function reportFilter(f: z.infer<typeof ReportFilter>, p: Params): string[] {
+  const w: string[] = []
+  if (f.projectId) w.push(`p.id = ${p.add(f.projectId)}`)
+  if (f.schemeId) w.push(`p.scheme_id = ${p.add(f.schemeId)}`)
+  if (f.divisionId) w.push(`p.division_id = ${p.add(f.divisionId)}`)
+  if (f.sectionId) w.push(`EXISTS (SELECT 1 FROM project_sites fs WHERE fs.project_id = p.id AND fs.section_id = ${p.add(f.sectionId)})`)
+  return w
+}
+
 export default async function projectRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
 
@@ -65,6 +82,8 @@ export default async function projectRoutes(app: FastifyInstance) {
         divisionId: z.coerce.number().optional(),
         schemeId: z.coerce.number().optional(),
         agencyId: z.string().uuid().optional(),
+        sectionId: z.coerce.number().optional(),
+        projectId: z.string().uuid().optional(),
         status: z.enum(['ON_TRACK', 'AT_RISK', 'DELAYED', 'COMPLETED', 'NOT_STARTED', 'ON_HOLD']).optional(),
         sort: z.enum(Object.keys(SORTS) as [string, ...string[]]).default('gap'),
         page: z.coerce.number().int().min(1).default(1),
@@ -80,9 +99,8 @@ export default async function projectRoutes(app: FastifyInstance) {
                               WHERE ps2.project_id = p.id AND (ps2.name ILIKE ${like} OR d2.name ILIKE ${like})))`)
     }
     if (f.circleId) where.push(`c.id = ${p.add(f.circleId)}`)
-    if (f.divisionId) where.push(`dv.id = ${p.add(f.divisionId)}`)
-    if (f.schemeId) where.push(`sc.id = ${p.add(f.schemeId)}`)
     if (f.agencyId) where.push(`a.id = ${p.add(f.agencyId)}`)
+    where.push(...reportFilter(f, p))
     if (f.status) where.push(`m.status = ${p.add(f.status)}`)
     const cond = where.join(' AND ')
     const [items, total] = await Promise.all([

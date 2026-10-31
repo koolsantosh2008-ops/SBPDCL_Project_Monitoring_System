@@ -1,15 +1,16 @@
 import type { FastifyInstance } from 'fastify'
 import { one, Params, q } from '../db.js'
 import { authenticate, projectScope, siteScope } from '../lib/auth.js'
-import { PROJECT_COLS, PROJECT_FROM } from './projects.js'
+import { PROJECT_COLS, PROJECT_FROM, ReportFilter, reportFilter } from './projects.js'
 
 // Everything the dashboard needs in one round trip, all within the caller's scope.
 export default async function dashboardRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
 
   app.get('/dashboard', async (req) => {
+    const f = ReportFilter.parse(req.query)
     const p = new Params()
-    const scope = projectScope(req.user, p)
+    const scope = [projectScope(req.user, p), ...reportFilter(f, p)].join(' AND ')
     const v = p.values
     const scopedFrom = (cond: string) => `SELECT p.*, dv.circle_id, m.physical, m.planned, m.status, f.paid_cr, f.approved_cr, f.pending_cr
                     FROM projects p JOIN divisions dv ON dv.id = p.division_id
@@ -18,7 +19,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
     const scoped = scopedFrom(scope)
     // Queries that also filter by the engineer's own sites need their own parameter list.
     const p2 = new Params()
-    const scope2 = projectScope(req.user, p2)
+    const scope2 = [projectScope(req.user, p2), ...reportFilter(f, p2)].join(' AND ')
     const siteCond = siteScope(req.user, p2, 'st')
     const v2 = p2.values
 

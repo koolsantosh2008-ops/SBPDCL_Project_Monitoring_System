@@ -12,22 +12,6 @@ import { cr, date } from '@/lib/format'
 import { Card, CardHeader, ErrorState, Loading, PageHeader, Progress, StatusBadge, inputCls } from '@/components/ui'
 import { ChartTooltip, Legend, StatTile, animate, axisProps, gridProps } from '@/components/charts'
 
-export function SchemeProgress({ rows }: { rows: { scheme: string; physical: number; planned: number; projects: number }[] }) {
-  return (
-    <div className="space-y-4 px-5 pb-5 pt-4">
-      {rows.map((s) => (
-        <div key={s.scheme}>
-          <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
-            <span className="font-semibold text-ink-800">{s.scheme} <span className="text-xs font-normal text-ink-400">· {s.projects} project{s.projects !== 1 && 's'}</span></span>
-            <span className="tabular-nums"><b className="text-ink-900">{s.physical}%</b> <span className="text-xs text-ink-400">/ plan {s.planned}%</span></span>
-          </div>
-          <Progress value={s.physical} planned={s.planned} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
 // One tile per role: what is waiting for *you*.
 function ActionTile({ user, k }: { user: User; k: D['kpis'] }) {
   const tile = (to: string, label: string, value: number, sub: string, icon: JSX.Element) => (
@@ -41,7 +25,7 @@ function ActionTile({ user, k }: { user: User; k: D['kpis'] }) {
 
 export default function Dashboard() {
   const user = useUser()
-  const { data: d, error, loading, reload } = useApi(api.dashboard)
+  const { data: d, error, loading, reload } = useApi(() => api.dashboard())
   const projects = useApi(() => api.projects({ pageSize: 500, sort: 'gap' }))
 
   const hour = new Date().getHours()

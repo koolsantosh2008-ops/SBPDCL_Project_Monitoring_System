@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { CircleMarker, MapContainer, Popup, TileLayer, Tooltip as MapTip, useMapEvents } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-import { ArrowLeft, Building2, Loader2, CalendarClock, CheckCircle2, Circle, ClipboardList, Clock, ExternalLink, FileText, Image as ImageIcon, Landmark, MapPin, Pencil, Plus, Receipt, Upload, X } from 'lucide-react'
+import { ArrowLeft, Building2, Loader2, Trash2, CalendarClock, CheckCircle2, Circle, ClipboardList, Clock, ExternalLink, FileText, Image as ImageIcon, Landmark, MapPin, Pencil, Plus, Receipt, Upload, X } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { useUser } from '@/lib/auth'
 import { useApi } from '@/lib/useApi'
@@ -30,6 +30,7 @@ export default function ProjectDetail() {
   const [addingSite, setAddingSite] = useState(false)
   const [revising, setRevising] = useState(false)
   const [inspecting, setInspecting] = useState(false)
+  const [removing, setRemoving] = useState<Detail['milestones'][number] | null>(null)
 
   const { data: p, error, loading, reload } = useApi(() => api.project(id), [id])
   const { data: curve } = useApi(() => api.projectCurve(id), [id])
@@ -42,6 +43,7 @@ export default function ProjectDetail() {
   if (error) return <ErrorState error={error} onRetry={reload} />
   if (loading || !p) return <Loading />
 
+  const canRevise = user.role === 'OFFICER' || user.role === 'ADMIN'
   const daysLeft = Math.round((new Date(p.targetDate).getTime() - Date.now()) / 86400000)
   const msName = (mid: string | null) => p.milestones.find((m) => m.id === mid)?.name ?? '—'
   const siteName = (sid: string | null) => p.sites.find((s) => s.id === sid)?.name
@@ -206,11 +208,11 @@ export default function ProjectDetail() {
                 <h3 className="font-display text-[15px] font-bold text-ink-900">How physical progress is calculated</h3>
                 <p className="mt-1 max-w-2xl text-sm text-ink-500">The work is split into milestones sharing <b>100 points</b>. Each milestone earns its points × its approved % (averaged across {p.sites.length} site{p.sites.length !== 1 && 's'} by site share). Their sum is the project's physical progress.</p>
               </div>
-              {(user.role === 'OFFICER' || user.role === 'ADMIN') && <Button variant="secondary" onClick={() => setRevising(true)}><Pencil size={15} /> Revise plan</Button>}
+              {canRevise && <Button variant="secondary" onClick={() => setRevising(true)}><Pencil size={15} /> Revise plan</Button>}
             </div>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
-                <thead><tr className="text-left text-xs uppercase text-ink-400"><th className="py-2">Milestone</th><th className="py-2 text-right">Points</th><th className="py-2 text-right">Approved %</th><th className="py-2 text-right">Earned</th></tr></thead>
+                <thead><tr className="text-left text-xs uppercase text-ink-400"><th className="py-2">Milestone</th><th className="py-2 text-right">Points</th><th className="py-2 text-right">Approved %</th><th className="py-2 text-right">Earned</th>{canRevise && <th className="w-12" />}</tr></thead>
                 <tbody>
                   {p.milestones.map((m) => (
                     <tr key={m.id} className="border-t border-ink-50">
@@ -218,9 +220,16 @@ export default function ProjectDetail() {
                       <td className="py-2.5 text-right tabular-nums">{m.weight}</td>
                       <td className="py-2.5 text-right tabular-nums">{m.progress}%</td>
                       <td className="py-2.5 text-right font-semibold tabular-nums text-ink-900">{(m.weight * m.progress / 100).toFixed(1)}</td>
+                      {canRevise && (
+                        <td className="py-2.5 text-right">
+                          <button onClick={() => setRemoving(m)} disabled={m.hasHistory || p.milestones.length < 2} aria-label={`Delete ${m.name}`}
+                            title={m.hasHistory ? 'Has progress updates, so it cannot be deleted' : 'Delete this milestone'}
+                            className="rounded-lg p-1.5 text-ink-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-400"><Trash2 size={15} /></button>
+                        </td>
+                      )}
                     </tr>
                   ))}
-                  <tr className="border-t-2 border-ink-100 font-bold"><td className="py-2.5">Project physical progress</td><td className="py-2.5 text-right">100</td><td /><td className="py-2.5 text-right text-grid-700">{p.physical}%</td></tr>
+                  <tr className="border-t-2 border-ink-100 font-bold"><td className="py-2.5">Project physical progress</td><td className="py-2.5 text-right">100</td><td /><td className="py-2.5 text-right text-grid-700">{p.physical}%</td>{canRevise && <td />}</tr>
                 </tbody>
               </table>
             </div>
@@ -364,6 +373,7 @@ export default function ProjectDetail() {
 
       {editing && <EditProject p={p} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload() }} />}
       {revising && <RevisePlan p={p} onClose={() => setRevising(false)} onSaved={() => { setRevising(false); reload(); reloadRevisions() }} />}
+      {removing && <RemoveMilestone p={p} m={removing} onClose={() => setRemoving(null)} onSaved={() => { setRemoving(null); reload(); reloadRevisions() }} />}
       {inspecting && <RecordInspection p={p} onClose={() => setInspecting(false)} onSaved={() => { setInspecting(false); reloadInsp(); reload() }} />}
       {addingSite && <AddSite p={p} onClose={() => setAddingSite(false)} onSaved={() => { setAddingSite(false); reload() }} />}
 
@@ -602,6 +612,59 @@ function RecordInspection({ p, onClose, onSaved }: { p: Detail; onClose: () => v
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={busy || uploads.busy}>{busy && <Loader2 size={16} className="animate-spin" />} Save inspection</Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+// Deletes one milestone (only one with no progress updates); its points are shared out so the plan still totals 100.
+function RemoveMilestone({ p, m, onClose, onSaved }: { p: Detail; m: Detail['milestones'][number]; onClose: () => void; onSaved: () => void }) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const rest = p.milestones.filter((x) => x.id !== m.id)
+  const restTotal = rest.reduce((t, x) => t + x.weight, 0)
+  const scaled = rest.map((x) => ({ ...x, weight: Math.round((x.weight * 100 / restTotal) * 10) / 10 }))
+  const drift = Math.round((100 - scaled.reduce((t, x) => t + x.weight, 0)) * 10) / 10
+  if (drift) { const big = scaled.reduce((a, b) => (b.weight > a.weight ? b : a)); big.weight = Math.round((big.weight + drift) * 10) / 10 }
+
+  const save = async () => {
+    if (reason.trim().length < 10) return setErr('Give a reason of at least 10 characters.')
+    setBusy(true)
+    setErr('')
+    try {
+      await api.reviseMilestones(p.id, {
+        reason: `Removed milestone "${m.name}": ${reason.trim()}`,
+        milestones: scaled.map((x) => ({ id: x.id, name: x.name, weight: x.weight, plannedStart: x.plannedStart, plannedEnd: x.plannedEnd, criteria: x.criteria })),
+      })
+      onSaved()
+    } catch (e) {
+      setErr((e as ApiError).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title={`Delete "${m.name}"?`} onClose={onClose}>
+      <div className="space-y-4 text-sm">
+        <p className="text-ink-600">Its <b>{m.weight} points</b> will be shared among the other milestones, so the plan still adds up to 100:</p>
+        <table className="w-full">
+          <tbody>
+            {scaled.map((x) => {
+              const before = rest.find((r) => r.id === x.id)!.weight
+              return <tr key={x.id} className="border-t border-ink-50"><td className="py-1.5 text-ink-700">{x.name}</td><td className="py-1.5 text-right tabular-nums text-ink-400">{before}</td><td className="py-1.5 text-right font-semibold tabular-nums text-ink-900">→ {x.weight}</td></tr>
+            })}
+          </tbody>
+        </table>
+        <Field label="Why is it not needed?">
+          <textarea id="rm-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} placeholder="e.g. No road crossing on this route, so guarding is not required." />
+        </Field>
+        {err && <div className="rounded-xl bg-red-50 px-3 py-2 text-red-700">{err}</div>}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="danger" onClick={save} disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Delete milestone</Button>
         </div>
       </div>
     </Modal>

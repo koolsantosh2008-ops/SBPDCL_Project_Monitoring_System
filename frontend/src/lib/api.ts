@@ -64,7 +64,8 @@ export type LoginResult =
   | { mfaRequired: true; challengeId: string; sentTo: string; devCode?: string }
   | { mfaRequired: false; accessToken: string; user: User }
 
-export interface ProjectQuery { q?: string; circleId?: number; divisionId?: number; schemeId?: number; agencyId?: string; status?: string; sort?: string; page?: number; pageSize?: number }
+export interface ReportFilter { projectId?: string; schemeId?: number; divisionId?: number; sectionId?: number }
+export interface ProjectQuery extends ReportFilter { q?: string; circleId?: number; agencyId?: string; status?: string; sort?: string; page?: number; pageSize?: number }
 
 export type UploadMeta = { projectId: string; siteId?: string; milestoneId?: string; caption?: string; lat?: number; lng?: number; accuracy?: number; purpose?: 'LOA' }
 
@@ -115,7 +116,7 @@ export const api = {
     return request<ImportResult>('POST', `/projects/import?commit=${commit}`, fd)
   },
 
-  dashboard: () => get<Dashboard>('/dashboard'),
+  dashboard: (f: ReportFilter = {}) => get<Dashboard>(`/dashboard${qs({ ...f })}`),
 
   // progress workflow
   submissions: (f: { status?: SubmissionStatus[]; open?: boolean; projectId?: string; siteId?: string; source?: 'FIELD' | 'IMPORT'; limit?: number } = {}) =>
