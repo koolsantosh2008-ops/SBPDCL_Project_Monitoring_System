@@ -287,6 +287,10 @@ function NewBill({ projectId, onClose, onCreated }: { projectId?: string; onClos
               <div className="rounded-xl bg-ink-50 p-3"><div className="text-xs text-ink-400">Work approved ({project.physical}%)</div><div className="font-semibold">{inr(workDone)}</div></div>
               <div className="rounded-xl bg-ink-50 p-3"><div className="text-xs text-ink-400">Already billed</div><div className="font-semibold">{inr(billed)}</div></div>
               <div className="rounded-xl bg-green-50 p-3"><div className="text-xs text-green-700">Billable now</div><div className="font-semibold text-green-800">{inr(Math.max(0, workDone - billed))}</div></div>
+              <p className="col-span-3 text-xs text-ink-500">
+                Work approved = awarded {inr(project.awardedCr * 1e7)} × {project.physical}% progress approved by the officer. Already billed = bills approved + bills under review.
+                Billable now rises as more progress is approved.
+              </p>
             </div>
           )}
           <div className="grid gap-4 sm:grid-cols-3">
