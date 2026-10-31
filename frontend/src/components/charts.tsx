@@ -79,21 +79,24 @@ export function StatTile({
   const data = spark?.map((v, i) => ({ i, v }))
   const gid = `sp-${label.replace(/\W+/g, '-')}`
   return (
-    <div className={clsx('relative overflow-hidden rounded-2xl border border-ink-100 bg-white p-5 shadow-card animate-rise', className)}>
-      <div className="flex items-start justify-between">
+    // Phones: icon beside the figures, so three tiles don't fill the whole screen.
+    <div className={clsx('relative flex items-center gap-4 overflow-hidden rounded-2xl border border-ink-100 bg-white p-4 shadow-card animate-rise sm:block sm:p-5', className)}>
+      <div className="flex shrink-0 items-start justify-between">
         <div className="rounded-xl p-2.5" style={{ background: `${accent}14`, color: accent }}>
           {icon}
         </div>
         {delta !== undefined && (
-          <span className={clsx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold', delta >= 0 ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700')}>
+          <span className={clsx('hidden items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold sm:inline-flex', delta >= 0 ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700')}>
             {delta >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
             {Math.abs(delta)}%
           </span>
         )}
       </div>
-      <div className="mt-4 text-[13px] font-medium text-ink-500">{label}</div>
-      <div className="mt-1 font-display text-[28px] font-extrabold leading-none tracking-tight text-ink-900 tabular-nums">{value}</div>
-      {sub && <div className="mt-1.5 text-xs text-ink-400">{sub}</div>}
+      <div className="min-w-0">
+        <div className="text-[13px] font-medium text-ink-500 sm:mt-4">{label}</div>
+        <div className="mt-1 font-display text-2xl font-extrabold leading-none tracking-tight text-ink-900 tabular-nums sm:text-[28px]">{value}</div>
+        {sub && <div className="mt-1.5 text-xs text-ink-400">{sub}</div>}
+      </div>
       {data && (
         <div className="pointer-events-none absolute bottom-0 right-0 h-14 w-32 opacity-80">
           <ResponsiveContainer>

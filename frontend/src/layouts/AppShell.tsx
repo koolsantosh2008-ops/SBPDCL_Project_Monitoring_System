@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
 import {
-  Banknote, BarChart3, Bell, Building2, Receipt, CheckCheck, ChevronDown, ClipboardCheck, FileBarChart, FolderKanban, Landmark, LayoutDashboard, ListChecks, LogOut, Map, Menu, Search, ShieldCheck, Upload, X, Zap,
+  Banknote, BarChart3, Building2, Receipt, CheckCheck, ChevronDown, ClipboardCheck, FileBarChart, FolderKanban, Landmark, LayoutDashboard, ListChecks, LogOut, Map, Menu, Search, ShieldCheck, Upload, X, Zap,
 } from 'lucide-react'
 import { useAuth, useUser } from '@/lib/auth'
 import { Logo } from '@/components/ui'
@@ -48,15 +48,18 @@ export default function AppShell() {
   const items = NAV.filter((n) => !n.roles || n.roles.includes(user.role))
   const scope = user.agencyName ?? user.officeName ?? 'All circles (HQ)'
 
-  const sidebar = (
+  // The brand lives in the header; the mobile drawer repeats it because it covers the header.
+  const sidebar = (withBrand: boolean) => (
     <div className="flex h-full flex-col bg-ink-950 text-ink-200">
-      <div className="flex items-center gap-3 px-5 py-5">
-        <Logo size={44} className="ring-2 ring-white/15" />
-        <div>
-          <div className="font-display text-[15px] font-extrabold leading-tight text-white">SBPDCL</div>
-          <div className="text-[11px] text-ink-400">Project Monitoring System</div>
+      {withBrand && (
+        <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
+          <Logo size={40} className="ring-2 ring-white/15" />
+          <div>
+            <div className="font-display text-[15px] font-extrabold leading-tight text-white">SBPDCL</div>
+            <div className="text-[11px] text-volt-400">Project Monitoring System</div>
+          </div>
         </div>
-      </div>
+      )}
       <nav className="mt-2 flex-1 space-y-0.5 overflow-y-auto px-3">
         <div className="px-3 pb-2 pt-3 text-[10px] font-semibold uppercase tracking-widest text-ink-500">Workspace</div>
         {items.map(({ to, label, icon: Icon, badge }) => {
@@ -90,55 +93,68 @@ export default function AppShell() {
   )
 
   return (
-    <div className="flex min-h-screen bg-ink-50">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">{sidebar}</aside>
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-ink-950/60 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 animate-rise">{sidebar}</aside>
-          <button className="absolute right-4 top-4 rounded-full bg-white p-2" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button>
-        </div>
-      )}
-
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-ink-100 bg-white/80 px-4 backdrop-blur-xl sm:px-6">
-          <button className="rounded-lg p-2 text-ink-600 hover:bg-ink-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
+    <div className="min-h-screen bg-ink-50">
+      <header className="sticky top-0 z-30 h-16 border-b-2 border-volt-500 bg-ink-950 text-white">
+        <div className="flex h-full items-center gap-3 px-3 sm:px-5">
+          <button className="rounded-lg p-2 text-ink-200 hover:bg-white/10 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={22} /></button>
+          <Link to="/" className="flex min-w-0 items-center gap-3 lg:w-[232px]">
+            <Logo size={40} className="ring-2 ring-white/20" />
+            <div className="min-w-0">
+              <div className="font-display text-base font-extrabold leading-tight tracking-tight">SBPDCL</div>
+              <div className="truncate text-[11px] font-medium text-volt-400">Project Monitoring System</div>
+            </div>
+          </Link>
+          <div className="hidden h-8 w-px bg-white/15 xl:block" />
+          <div className="hidden text-xs leading-tight text-ink-300 xl:block">South Bihar Power Distribution<br />Company Ltd.</div>
           <form
-            className="relative hidden max-w-md flex-1 md:block"
+            className="relative ml-auto hidden w-full max-w-sm md:block"
             onSubmit={(e) => {
               e.preventDefault()
               const q = new FormData(e.currentTarget).get('q')
               nav(`/projects?q=${encodeURIComponent(String(q ?? ''))}`)
             }}
           >
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-300" />
-            <input name="q" placeholder="Search projects, codes, agencies…" className="w-full rounded-xl border border-ink-100 bg-ink-50 py-2 pl-9 pr-3 text-sm placeholder:text-ink-300 focus:border-grid-500 focus:bg-white focus:outline-none" />
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
+            <input name="q" placeholder="Search projects, codes, agencies…" className="w-full rounded-xl border border-white/10 bg-white/[.07] py-2 pl-9 pr-3 text-sm text-white placeholder:text-ink-400 focus:border-volt-500 focus:bg-white/10 focus:outline-none" />
           </form>
-          <div className="flex-1 md:hidden" />
-          <button className="relative rounded-xl p-2.5 text-ink-500 hover:bg-ink-100" aria-label="Notifications">
-            <Bell size={19} />
-          </button>
-          <div className="relative">
-            <button onClick={() => setMenu((v) => !v)} className="flex items-center gap-2.5 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-ink-100">
-              <div className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-grid-500 to-ink-800 text-sm font-bold text-white">
+          <div className="relative ml-auto md:ml-0">
+            <button onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-label="Account" className="flex items-center gap-2.5 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-white/10">
+              <div className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-volt-400 to-volt-600 text-sm font-bold text-ink-950">
                 {user.name.split(' ').map((p) => p[0]).join('').slice(0, 2)}
               </div>
               <div className="hidden text-left sm:block">
-                <div className="text-sm font-semibold leading-tight text-ink-900">{user.name}</div>
-                <div className="text-[11px] text-ink-400">{user.designation}</div>
+                <div className="max-w-[180px] truncate text-sm font-semibold leading-tight">{user.name}</div>
+                <div className="max-w-[180px] truncate text-[11px] text-ink-400">{user.designation}</div>
               </div>
-              <ChevronDown size={14} className="text-ink-400" />
+              <ChevronDown size={14} className="hidden text-ink-400 sm:block" />
             </button>
             {menu && (
-              <div className="absolute right-0 mt-2 w-60 animate-rise rounded-xl border border-ink-100 bg-white p-1.5 shadow-xl">
-                <div className="px-3 py-2 text-xs text-ink-400"><span className="font-mono font-semibold text-ink-700">{user.loginId}</span><br /><span className="font-medium text-ink-600">{ROLE_LABEL[user.role]} · {scope}</span></div>
+              <div className="absolute right-0 mt-2 w-64 animate-rise rounded-xl border border-ink-100 bg-white p-1.5 text-ink-900 shadow-xl">
+                <div className="px-3 py-2 text-xs text-ink-400">
+                  <div className="text-sm font-semibold text-ink-900">{user.name}</div>
+                  <div className="text-ink-500">{user.designation}</div>
+                  <div className="mt-1.5"><span className="font-mono font-semibold text-ink-700">{user.loginId}</span> · {ROLE_LABEL[user.role]}</div>
+                  <div className="text-ink-500">{scope}</div>
+                </div>
                 <button onClick={async () => { await signOut(); nav('/login') }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50">
                   <LogOut size={15} /> Sign out
                 </button>
               </div>
             )}
           </div>
-        </header>
+        </div>
+      </header>
+
+      <aside className="fixed bottom-0 left-0 top-16 z-20 hidden w-64 lg:block">{sidebar(false)}</aside>
+      {open && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-ink-950/60 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] animate-rise">{sidebar(true)}</aside>
+          <button className="absolute right-4 top-4 rounded-full bg-white p-2" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button>
+        </div>
+      )}
+
+      <div className="flex min-h-[calc(100vh-4rem)] min-w-0 flex-col lg:pl-64">
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <Outlet />
         </main>
