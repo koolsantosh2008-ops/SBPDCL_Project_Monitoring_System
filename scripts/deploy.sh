@@ -11,8 +11,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-EXPECTED_ACCOUNT=521218410307
-REGION=ap-southeast-2
+EXPECTED_ACCOUNT=${SBPDCL_ACCOUNT:-521218410307}   # override for another account
+REGION=${SBPDCL_REGION:-ap-southeast-2}
 SEED=false; APP_ONLY=false; UI_ONLY=false
 for a in "$@"; do case $a in --seed) SEED=true ;; --app) APP_ONLY=true ;; --ui) UI_ONLY=true; APP_ONLY=true ;; esac; done
 
@@ -52,6 +52,9 @@ if [ "$APP_ONLY" = false ]; then
   aws cloudformation describe-stacks --stack-name CDKToolkit >/dev/null 2>&1 || cdk bootstrap "aws://$ACCOUNT/$REGION" -c cfPrefixList="$PL"
   cdk deploy SbpdclPms --require-approval never -c cfPrefixList="$PL" --outputs-file outputs.json
 fi
+# Stack outputs (bucket names, server id…). Written by `cdk deploy`; fetched from AWS on a fresh clone.
+[ -f "$ROOT/infra/outputs.json" ] || aws cloudformation describe-stacks --stack-name SbpdclPms --query 'Stacks[0].Outputs' --output json \
+  | node -e 'const o=JSON.parse(require("fs").readFileSync(0));console.log(JSON.stringify({SbpdclPms:Object.fromEntries(o.map(x=>[x.OutputKey,x.OutputValue]))},null,1))' > "$ROOT/infra/outputs.json"
 out() { node -p "require('./outputs.json').SbpdclPms.$1"; }
 REPO=$(out RepoUri); INSTANCE=$(out InstanceId); WEB=$(out WebBucket); DIST=$(out DistributionId); URL=$(out Url)
 

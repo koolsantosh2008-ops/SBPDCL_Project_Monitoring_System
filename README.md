@@ -1,74 +1,83 @@
 # SBPDCL Project Monitoring System
 
-A web app for South Bihar Power Distribution Company Ltd to track capital works. Agencies submit geo-tagged progress, SBPDCL engineers verify it, and officers approve it. Every project is funded under a scheme (RDSS, DDUGJY, IPDS, MKVSY, New PSS …).
+A web app for South Bihar Power Distribution Company Ltd (SBPDCL) to track capital works such as 11 kV / 33 kV lines, DTR installation, LT lines and new 33/11 kV substations. Projects are funded under schemes like RDSS, MKVSY and New PSS. The app tracks **physical progress and quality of work**; money is tracked too, but kept to the Bills and Reports pages.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the AWS design, data model, API and roadmap.
+- Agencies submit geo-tagged progress from site.
+- SBPDCL engineers (JEE/AEE) check it and rate the quality.
+- Officers (EEE/ESE) give final approval.
+- Bills follow the same check-then-approve path, and IT Cell records the payment.
 
-## Run locally
+**Live demo:** https://dxd3zq7x6yigu.cloudfront.net (AWS, Sydney region). See [demo accounts](#demo-accounts) below.
 
-You need Node 22+ and Docker Desktop running.
+| Document | What it covers |
+|---|---|
+| [docs/LOCAL.md](docs/LOCAL.md) | Running on your own machine (macOS, Windows, Linux): what to install, step by step |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Deploying to AWS, including from Windows and building the ARM image the server needs |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built: AWS layout, roles and approval flows, data model, API, security |
+
+## Quick start (local)
+
+You need **Node.js 22**, **Docker Desktop** (running) and **Git**. Full instructions, including Windows, are in [docs/LOCAL.md](docs/LOCAL.md).
 
 ```bash
-# 1. Database (PostgreSQL 16 on port 5433)
-docker compose up -d
+docker compose up -d                 # PostgreSQL 16 on port 5433
 
-# 2. API — http://localhost:3000
 cd backend
-cp .env.example .env          # then set JWT_SECRET to a long random string
+cp .env.example .env                 # Windows PowerShell: Copy-Item .env.example .env
 npm install
-npm run db:reset              # create tables + load demo data
-npm run dev
+npm run db:reset                     # create tables + load demo data
+npm run dev                          # API on http://localhost:3000
 
-# 3. UI — http://localhost:5173 (in a second terminal)
-cd frontend
+cd ../frontend                       # in a second terminal
 npm install
-npm run dev
+npm run dev                          # open http://localhost:5173
 ```
 
 ## Demo accounts
 
-All accounts use the password `Sbpdcl@2026`. In development the 6-digit login code appears on screen, because SMS isn't connected yet.
+All demo accounts use the password **`Sbpdcl@2026`**. The 6-digit login code (OTP) is shown on screen, because no SMS gateway is connected yet. The login page has one-click buttons for the first four.
 
-| Role | Login ID | Sees / does |
+| Who | Login ID | Can do |
 |---|---|---|
-| Officer · HQ | `gm.projects` (or `santhosh.kumar@sbpdcl.co.in`, `SB1002`) | Everything; edits milestone templates |
-| Officer · ESE | `ese@gaya` | Gaya circle; approves bills |
-| Officer · EEE | `eee@sherghati` | Sherghati division; approves verified bills, revises plans |
-| Engineer · AEE | `aee@sherghati` | Sherghati subdivision; reviews progress, verifies bills |
-| Engineer · JEE | `jee@dobhi-1` | Dobhi-1 section; reviews progress |
-| Agency | `amit@shaktiinfra` | Shakti Infra Services; submits progress and bills |
-| Admin (IT Cell) | `admin` | Registers projects from LOAs; users, agencies, schemes, templates, audit; disburses approved bills |
+| Officer, EEE Sherghati | `eee@sherghati` | Approves progress and bills for Sherghati division; revises plans, deletes unused milestones, records inspections |
+| Engineer, AEE Sherghati | `aee@sherghati` | Checks progress and bills for sites in Sherghati subdivision; rates quality; records inspections |
+| Agency | `amit@shaktiinfra` | Submits progress and raises bills for Shakti Infra's project |
+| IT Cell (Admin) | `admin` | Registers projects from the LOA; users, agencies, schemes, templates, audit; disburses approved bills |
+| Engineer, JEE | `jee@sherghati-1`, `jee@dobhi-1` | Checks progress for sites in their section |
+| Officer, ESE / HQ | `ese@gaya`, `gm.projects` | Circle-wide / all projects; HQ also maintains milestone templates |
+| Other agencies | `ravi@maaelectrical`, `vikash@easternepc` | DTR project and PSS project |
 
-Every office has a post login: `ese@<circle>`, `eee@<division>`, `aee@<subdivision>`, `jee@<section>`. The full list is under **Users & Audit**.
+The demo has **3 projects, all in Sherghati division** (Gaya circle), with sites in the Sherghati-1 and Dobhi-1 sections. That way the EEE, the engineers and IT Cell all see the same projects. Officers of other divisions (for example `eee@bhabhua`) see none, because each login only sees its own area.
 
-> Gaya circle follows SBPDCL's real divisions and subdivisions. The other circles' subdivisions and **all section names are placeholders** until the official list is loaded.
+Every office has a post login, `ese@<circle>`, `eee@<division>`, `aee@<subdivision>` or `jee@<section>`, so the login stays with the post when people are transferred. The full list is under **Users & Audit**.
 
 ## How work flows
 
-1. **IT Cell (Admin)** registers each project from the **LOA** it receives: LOA number, date and copy, plus agency, budget and **sites**. Projects can also be imported in bulk from Excel. Only Admin creates or edits projects.
-2. The **agency** submits progress per site and milestone, with geo-tagged photos.
-3. The **JEE/AEE** of that site's section reviews it, by **site visit** or **desk review**, and approves, returns or rejects it. Only approved progress counts.
-4. The **agency** raises a bill with its invoice. Bills can't exceed the awarded value.
-5. The **JEE/AEE** of the project's sites **verifies** the bill against work done and the measurement book (may reduce the amount), or returns it.
-6. The **EEE/ESE** approves the verified bill, up to the verified amount. Going beyond the value of approved work needs a written justification at both steps.
-7. **Admin** disburses the approved bill and records the payment reference. "Spent" is the total disbursed.
+```
+Progress:  Agency submits ──► Engineer (JEE/AEE) checks + rates quality ──► Officer (EEE/ESE) approves ──► counts in progress %
+Bills:     Agency raises  ──► Engineer verifies (may reduce)            ──► Officer approves           ──► IT Cell disburses (UTR)
+```
 
-**Milestones & points:**
-- Each project's milestones share **100 points**. Physical % = Σ points × approved %.
-- **HQ (`gm.projects`) or IT Cell** maintain one standard plan per type of work under **Milestone Templates**: milestones, points, usual timeline window, and what counts as done.
-- When an officer creates a project, the template is copied and placed on the project's dates, and the officer can adjust it.
-- Later changes go through **Revise plan** on the project's Milestones tab: points must total 100, a reason is mandatory, milestones with progress history can't be removed, and every revision is kept.
-- Editing a template never changes existing projects.
+1. **IT Cell** registers each project from the **LOA** it receives: LOA number, date and copy, agency, budget, and the sites (villages). Projects can also be imported from Excel.
+2. Each project's work is split into **milestones that share 100 points**. They come from a standard template for the type of work. The admin or executing officer can **revise** the plan (a reason is required) or **delete** a milestone that has no progress yet; its points are shared among the others.
+3. The **agency** submits progress for one site and one milestone, with geo-tagged photos.
+4. The **engineer** of that site's area checks it by site visit or at the desk, rates the **quality of work** (Good / Satisfactory / Unsatisfactory), and forwards it to the officer or returns it.
+5. The **officer** approves it. Only officer-approved progress counts towards physical %.
+6. Engineers and officers can also **record inspections** (site, date, quality rating, findings, photos) at any time.
+7. **Bills:** the agency raises a bill with its invoice; the engineer verifies it (may reduce the amount); the officer approves it; IT Cell disburses it and records the payment reference. Total claims can never exceed the awarded value. "Billable now" in the Raise bill form is the value of approved work minus everything already billed.
 
-**Transfers:** under **Users & Audit → Hand over**, change the holder of a post login. History keeps the previous holder's name.
+## Status
 
-**Visibility:** agency users see all of their agency's projects, and engineers see their area. **Projects visible → Change** narrows a user to specific projects.
+**Built:**
+- Every screen and role above
+- Reports with scheme, division, section and project filters
+- Excel import
+- Audit log
+- AWS deployment
+- Read-only pgAdmin at `/pgadmin` for looking at the data ([details](docs/DEPLOY.md#looking-at-the-data-pgadmin))
 
-## Useful commands
-
-| Command (in `backend/`) | What it does |
-|---|---|
-| `npm run db:reset` | Drop everything, re-run migrations, reload demo data (dev only) |
-| `npm run db:migrate` | Apply new migrations only |
-| `npm test` | API tests: auth, office scoping, progress review, bills, project creation and import. Run after `db:reset` |
-| `npm run typecheck` | TypeScript check |
+**Not done yet:**
+- **SMS gateway** for the login code (it is shown on screen in the demo).
+- **SBPDCL's real office list.** Gaya circle follows the real divisions, but section names are placeholders.
+- **Automated tests.** `npm test` has 9 API tests, and 5 of them were written for earlier rules (officers creating projects, engineers giving final approval). They fail until they are updated.
+- **Production hosting** in SBPDCL's own AWS account in Mumbai ([plan](docs/DEPLOY.md#moving-to-production)).

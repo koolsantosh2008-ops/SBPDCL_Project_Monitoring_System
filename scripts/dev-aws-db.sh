@@ -9,8 +9,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-EXPECTED_ACCOUNT=521218410307
-REGION=ap-southeast-2
+EXPECTED_ACCOUNT=${SBPDCL_ACCOUNT:-521218410307}   # override for another account
+REGION=${SBPDCL_REGION:-ap-southeast-2}
 LOCAL_PORT=${LOCAL_PORT:-15432}
 TUNNEL_ONLY=false; [ "${1:-}" = --tunnel ] && TUNNEL_ONLY=true
 
@@ -21,6 +21,9 @@ command -v session-manager-plugin >/dev/null || { echo "session-manager-plugin m
 aws sts get-caller-identity >/dev/null 2>&1 || { echo "Not signed in. Run: AWS_CONFIG_FILE=.aws/config aws login --profile sbpdcl --region $REGION"; exit 1; }
 [ "$(aws sts get-caller-identity --query Account --output text)" = "$EXPECTED_ACCOUNT" ] || { echo "Refusing: wrong AWS account"; exit 1; }
 
+# Stack outputs (bucket names, server id…). Written by `cdk deploy`; fetched from AWS on a fresh clone.
+[ -f "$ROOT/infra/outputs.json" ] || aws cloudformation describe-stacks --stack-name SbpdclPms --query 'Stacks[0].Outputs' --output json \
+  | node -e 'const o=JSON.parse(require("fs").readFileSync(0));console.log(JSON.stringify({SbpdclPms:Object.fromEntries(o.map(x=>[x.OutputKey,x.OutputValue]))},null,1))' > "$ROOT/infra/outputs.json"
 out() { node -p "require('$ROOT/infra/outputs.json').SbpdclPms.$1"; }
 INSTANCE=$(out InstanceId)
 

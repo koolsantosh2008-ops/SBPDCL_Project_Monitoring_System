@@ -1,0 +1,2 @@
+# Keep shell scripts runnable in WSL / Linux even when cloned on Windows
+*.sh text eol=lf
