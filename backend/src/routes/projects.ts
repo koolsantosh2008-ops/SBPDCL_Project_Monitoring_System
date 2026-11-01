@@ -5,7 +5,7 @@ import { assertExecAuthority, authenticate, projectScope, requireRole } from '..
 import { badRequest, notFound } from '../lib/errors.js'
 import { audit } from '../services/audit.js'
 import { listMedia, signMediaUrl } from '../services/media.js'
-import { createProject, ProjectInput, SiteInput } from '../services/projects.js'
+import { BOTH_COORDS_MSG, bothCoords, createProject, ProjectInput, SiteFields } from '../services/projects.js'
 
 export const PROJECT_COLS = `
   p.id, p.code, p.name, p.category,
@@ -128,7 +128,7 @@ export default async function projectRoutes(app: FastifyInstance) {
        JOIN project_metrics m ON m.project_id = p.id
        JOIN site_metrics sm ON sm.site_id = s.id
        JOIN section_tree t ON t.section_id = s.section_id
-       WHERE ${projectScope(req.user, p)}`,
+       WHERE s.lat IS NOT NULL AND ${projectScope(req.user, p)}`,
       p.values,
     )
   })
@@ -217,7 +217,7 @@ export default async function projectRoutes(app: FastifyInstance) {
 
   app.post('/projects/:id/sites', { preHandler: requireRole('ADMIN') }, async (req, reply) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params)
-    const s = SiteInput.omit({ openingProgress: true }).parse(req.body)
+    const s = SiteFields.omit({ openingProgress: true }).refine(bothCoords, BOTH_COORDS_MSG).parse(req.body)
     const created = await tx(async (c) => {
       const project = await loadScopedProject(req, id, c)
       const sec = await one<{ circleId: number }>(`SELECT circle_id AS "circleId" FROM section_tree WHERE section_id = $1`, [s.sectionId], c)

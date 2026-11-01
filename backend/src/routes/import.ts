@@ -34,8 +34,8 @@ const SITE_COLS: Col[] = [
   { key: 'name', header: 'Site / village', required: true, width: 28 },
   { key: 'section', header: 'Section', required: true, width: 52, list: 'Sections', note: 'Circle / Division / Subdivision / Section' },
   { key: 'district', header: 'District', required: true, width: 14, list: 'Districts' },
-  { key: 'lat', header: 'Latitude', required: true, width: 11 },
-  { key: 'lng', header: 'Longitude', required: true, width: 11 },
+  { key: 'lat', header: 'Latitude', width: 11, note: 'Optional — fill both Latitude and Longitude, or neither' },
+  { key: 'lng', header: 'Longitude', width: 11 },
   { key: 'progress', header: 'Physical progress % (as on today)', width: 16, note: 'For running works. Recorded as approved opening progress.' },
   { key: 'weight', header: 'Site share', width: 10, note: 'Optional relative size of this site (default 1). E.g. 2 = twice the work of a 1.' },
 ]
@@ -257,9 +257,11 @@ export default async function importRoutes(app: FastifyInstance) {
             return Number.isNaN(v) ? null : v
           }
           if (!s.get('name')) errors.push(`${at}: Site / village is required`)
+          const lat = n('lat', 'Latitude', false), lng = n('lng', 'Longitude', false)
+          if ((lat === null) !== (lng === null)) errors.push(`${at}: enter both Latitude and Longitude, or neither`)
           return {
             name: s.get('name'), sectionId: section?.id ?? 0, districtId: district?.id ?? 0,
-            lat: n('lat', 'Latitude', true), lng: n('lng', 'Longitude', true),
+            lat, lng,
             openingProgress: n('progress', 'Physical progress %', false) ?? 0, weight: n('weight', 'Site share', false) ?? 1,
           }
         })

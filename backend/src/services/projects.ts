@@ -33,17 +33,22 @@ export const MilestoneInput = z.object({
   criteria: z.string().trim().max(300).optional().nullable(),
 })
 
-export const SiteInput = z.object({
+export const bothCoords = (s: { lat: number | null; lng: number | null }) => (s.lat === null) === (s.lng === null)
+export const BOTH_COORDS_MSG = { message: 'Enter both latitude and longitude, or neither', path: ['lat'] }
+
+export const SiteFields = z.object({
   name: z.string().trim().min(2).max(120),
   sectionId: z.number().int(),
   districtId: z.number().int(),
-  lat: z.number().min(5).max(40, 'Latitude looks wrong for Bihar'),
-  lng: z.number().min(65).max(100, 'Longitude looks wrong for Bihar'),
+  // Map location is optional, but latitude and longitude go together.
+  lat: z.number().min(5).max(40, 'Latitude looks wrong for Bihar').nullish().transform((v) => v ?? null),
+  lng: z.number().min(65).max(100, 'Longitude looks wrong for Bihar').nullish().transform((v) => v ?? null),
   geofenceM: z.number().int().min(50).max(5000).default(250),
   weight: z.number().positive().max(10000).default(1),
   // Running works brought in from Excel: approved physical % at this site as on import.
   openingProgress: z.number().min(0).max(100).default(0),
 })
+export const SiteInput = SiteFields.refine(bothCoords, BOTH_COORDS_MSG)
 
 export const ProjectInput = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9/_-]{2,40}$/, 'Project code may contain letters, digits, - / _').optional().nullable(),

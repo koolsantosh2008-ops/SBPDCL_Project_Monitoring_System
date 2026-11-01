@@ -96,7 +96,9 @@ export default function ProjectForm() {
     if (!f.startDate || !f.targetDate) p.push('Start & target dates')
     else if (f.targetDate < f.startDate) p.push('Target date must be after start date')
     sites.forEach((s, i) => {
-      if (!s.name.trim() || !s.office.sectionId || !s.districtId || !s.lat || !s.lng) p.push(`Site ${i + 1} details`)
+      if (!s.name.trim() || !s.office.sectionId || !s.districtId) p.push(`Site ${i + 1} details`)
+      else if (!!s.lat.trim() !== !!s.lng.trim()) p.push(`Site ${i + 1}: enter both latitude and longitude, or neither`)
+      else if (s.lat.trim() && (isNaN(+s.lat) || isNaN(+s.lng))) p.push(`Site ${i + 1}: latitude / longitude must be numbers`)
     })
     if (!sites.length) p.push('At least one site')
     if (milestones.length === 0) p.push('Milestones')
@@ -113,7 +115,7 @@ export default function ProjectForm() {
         name: f.name.trim(), description: f.description.trim() || null, category: f.category, schemeId: +f.schemeId, divisionId: exec.divisionId!,
         agencyId: f.agencyId, loaNumber: f.loaNumber.trim(), loaDate: f.loaDate, sanctionedCr: +f.sanctionedCr, awardedCr: +f.awardedCr,
         startDate: f.startDate, targetDate: f.targetDate,
-        sites: sites.map((s) => ({ name: s.name.trim(), sectionId: s.office.sectionId!, districtId: +s.districtId, lat: +s.lat, lng: +s.lng, weight: +s.weight || 1 })),
+        sites: sites.map((s) => ({ name: s.name.trim(), sectionId: s.office.sectionId!, districtId: +s.districtId, lat: s.lat.trim() ? +s.lat : null, lng: s.lng.trim() ? +s.lng : null, weight: +s.weight || 1 })),
         milestones: milestones.map((m) => ({ ...m, weight: Number(m.weight) })),
       })
       // Attach the LOA copy to the new project (non-blocking: it can be re-uploaded from Edit).
@@ -185,7 +187,7 @@ export default function ProjectForm() {
           </div>
         </Section>
 
-        <Section n={3} title="Sites / villages" hint="Where the agency will work. Select a row, then click the map to place it. Each site is reviewed by the JEE/AEE of its section.">
+        <Section n={3} title="Sites / villages" hint="Where the agency will work. Select a row, then click the map to place it (location is optional). Each site is reviewed by the JEE/AEE of its section.">
           {!exec.divisionId ? <div className="rounded-xl bg-ink-50 px-4 py-6 text-center text-sm text-ink-500">Choose the executing division first.</div> : (
             <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
               <div className="space-y-3">
@@ -205,8 +207,8 @@ export default function ProjectForm() {
                         <option value="">District…</option>
                         {districts.data!.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                       </select>
-                      <input value={s.lat} onChange={(e) => editSite(i, { lat: e.target.value })} placeholder="Latitude" className={clsx(inputCls, '!py-2')} />
-                      <input value={s.lng} onChange={(e) => editSite(i, { lng: e.target.value })} placeholder="Longitude" className={clsx(inputCls, '!py-2')} />
+                      <input value={s.lat} onChange={(e) => editSite(i, { lat: e.target.value })} placeholder="Latitude (optional)" className={clsx(inputCls, '!py-2')} />
+                      <input value={s.lng} onChange={(e) => editSite(i, { lng: e.target.value })} placeholder="Longitude (optional)" className={clsx(inputCls, '!py-2')} />
                     </div>
                   </div>
                 ))}

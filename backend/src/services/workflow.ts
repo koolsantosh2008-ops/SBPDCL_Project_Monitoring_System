@@ -36,12 +36,13 @@ export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng
 /** true = every geotagged item inside the site's geofence, false = at least one outside, null = no GPS. */
 export async function computeGeoMatch(c: pg.PoolClient, siteId: string, mediaIds: string[]) {
   if (!mediaIds.length) return null
-  const site = await one<{ lat: number; lng: number; geofenceM: number }>(
+  const site = await one<{ lat: number | null; lng: number | null; geofenceM: number }>(
     `SELECT lat, lng, geofence_m AS "geofenceM" FROM project_sites WHERE id = $1`, [siteId], c)
   const pts = await q<{ lat: number; lng: number }>(
     `SELECT lat, lng FROM media WHERE id = ANY($1::uuid[]) AND lat IS NOT NULL AND lng IS NOT NULL`, [mediaIds], c)
-  if (!pts.length || !site) return null
-  return pts.every((pt) => distanceM(pt, site) <= site.geofenceM)
+  if (!pts.length || !site || site.lat == null || site.lng == null) return null
+  const here = { lat: site.lat, lng: site.lng }
+  return pts.every((pt) => distanceM(pt, here) <= site.geofenceM)
 }
 
 /** Links the caller's freshly uploaded, unattached files of this project to a submission. */

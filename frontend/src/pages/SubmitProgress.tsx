@@ -77,7 +77,7 @@ export default function SubmitProgress() {
     setProgress(Math.min(100, (site?.progress[mid] ?? 0) + 10))
   }
 
-  const dist = geo && site ? distanceM(geo, site) : null
+  const dist = geo && site && site.lat != null && site.lng != null ? distanceM(geo, { lat: site.lat, lng: site.lng }) : null
   const geoOk = dist !== null && site ? dist <= site.geofenceM : false
   const canNext = [!!milestone, !!milestone && progress > current && remarks.trim().length >= 10, uploads.done.length > 0 && !uploads.busy, certified][step]
 
@@ -209,8 +209,8 @@ export default function SubmitProgress() {
               <div className="flex-1 text-sm">
                 {geo ? (
                   <>
-                    <div className="font-semibold text-ink-900">{geoOk ? `You are at ${site.name}` : `You appear to be away from ${site.name}`}</div>
-                    <div className="text-xs text-ink-500">±{Math.round(geo.acc)} m · {dist! < 1000 ? `${Math.round(dist!)} m` : `${(dist! / 1000).toFixed(1)} km`} from the site (allowed {site.geofenceM} m)</div>
+                    <div className="font-semibold text-ink-900">{dist === null ? 'Location captured' : geoOk ? `You are at ${site.name}` : `You appear to be away from ${site.name}`}</div>
+                    <div className="text-xs text-ink-500">±{Math.round(geo.acc)} m · {dist === null ? 'this site has no map location, so distance is not checked' : <>{dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`} from the site (allowed {site.geofenceM} m)</>}</div>
                   </>
                 ) : <><div className="font-semibold text-ink-900">Capture your location</div><div className="text-xs text-ink-500">Photos are stamped with GPS. Photos taken away from the site are flagged for the engineer.</div></>}
               </div>
@@ -232,7 +232,7 @@ export default function SubmitProgress() {
                 ['Milestone', milestone.name],
                 ['Progress', `${current}% → ${progress}% (+${progress - current})`],
                 ['Evidence', `${uploads.done.length} file(s)`],
-                ['Location', geo ? (geoOk ? '✔ At the site' : '⚠ Away from site — will be flagged') : '⚠ Not captured — will be flagged'],
+                ['Location', geo ? (dist === null ? '✔ Captured' : geoOk ? '✔ At the site' : '⚠ Away from site — will be flagged') : '⚠ Not captured — will be flagged'],
               ].map(([k, v]) => <div key={k} className="flex justify-between gap-6 px-4 py-3"><dt className="text-ink-400">{k}</dt><dd className="text-right font-medium text-ink-800">{v}</dd></div>)}
               <div className="px-4 py-3"><dt className="text-ink-400">Remarks</dt><dd className="mt-1 text-ink-800">{remarks}</dd></div>
             </dl>

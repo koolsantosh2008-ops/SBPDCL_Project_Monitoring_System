@@ -47,6 +47,7 @@ export default function ProjectDetail() {
   const daysLeft = Math.round((new Date(p.targetDate).getTime() - Date.now()) / 86400000)
   const msName = (mid: string | null) => p.milestones.find((m) => m.id === mid)?.name ?? '—'
   const siteName = (sid: string | null) => p.sites.find((s) => s.id === sid)?.name
+  const located = p.sites.filter((s): s is typeof s & { lat: number; lng: number } => s.lat != null && s.lng != null)
   const workDoneCr = (p.awardedCr * p.physical) / 100
 
   return (
@@ -187,9 +188,9 @@ export default function ProjectDetail() {
           </Card>
           <Card className="overflow-hidden">
             <div className="h-[420px]">
-              <MapContainer bounds={p.sites.map((s) => [s.lat, s.lng] as [number, number])} boundsOptions={{ padding: [40, 40], maxZoom: 12 }} className="h-full w-full">
+              <MapContainer bounds={located.length ? located.map((s) => [s.lat, s.lng] as [number, number]) : [[24.5, 83.5], [25.8, 87.2]]} boundsOptions={{ padding: [40, 40], maxZoom: 12 }} className="h-full w-full">
                 <TileLayer {...TILES} />
-                {p.sites.map((s) => (
+                {located.map((s) => (
                   <CircleMarker key={s.id} center={[s.lat, s.lng]} radius={9} pathOptions={{ color: '#fff', weight: 2, fillColor: s.physical >= 100 ? '#52648a' : SERIES[0], fillOpacity: 0.9 }}>
                     <MapTip direction="top" offset={[0, -8]}>{s.name} · {s.physical}%</MapTip>
                   </CircleMarker>
@@ -458,12 +459,13 @@ function AddSite({ p, onClose, onSaved }: { p: Detail; onClose: () => void; onSa
   const [f, setF] = useState({ name: '', districtId: '', lat: '', lng: '', weight: '1' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const center = p.sites[0] ? [p.sites[0].lat, p.sites[0].lng] as [number, number] : [25.1, 85.3] as [number, number]
+  const located = p.sites.filter((s): s is typeof s & { lat: number; lng: number } => s.lat != null && s.lng != null)
+  const center: [number, number] = located[0] ? [located[0].lat, located[0].lng] : [25.1, 85.3]
   const save = async () => {
     setBusy(true)
     setError('')
     try {
-      await api.addSite(p.id, { name: f.name.trim(), sectionId: office.sectionId!, districtId: +f.districtId, lat: +f.lat, lng: +f.lng, weight: +f.weight || 1 })
+      await api.addSite(p.id, { name: f.name.trim(), sectionId: office.sectionId!, districtId: +f.districtId, lat: f.lat.trim() ? +f.lat : null, lng: f.lng.trim() ? +f.lng : null, weight: +f.weight || 1 })
       onSaved()
     } catch (e) {
       setError((e as ApiError).message)
@@ -471,7 +473,7 @@ function AddSite({ p, onClose, onSaved }: { p: Detail; onClose: () => void; onSa
     }
   }
   return (
-    <Modal title="Add a site" onClose={onClose} wide footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} disabled={busy || !f.name || !office.sectionId || !f.districtId || !f.lat}>Add site</Button></>}>
+    <Modal title="Add a site" onClose={onClose} wide footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} disabled={busy || !f.name || !office.sectionId || !f.districtId || !!f.lat.trim() !== !!f.lng.trim()}>Add site</Button></>}>
       {!offices.data || !districts.data ? <Loading /> : (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -488,12 +490,12 @@ function AddSite({ p, onClose, onSaved }: { p: Detail; onClose: () => void; onSa
             <MapContainer center={center} zoom={10} className="h-full w-full">
               <TileLayer {...TILES} />
               <ClickToPlace onPick={(lat, lng) => setF((x) => ({ ...x, lat: String(lat), lng: String(lng) }))} />
-              {p.sites.map((s) => <CircleMarker key={s.id} center={[s.lat, s.lng]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#a9b6cf', fillOpacity: 1 }}><Popup>{s.name}</Popup></CircleMarker>)}
-              {f.lat && <CircleMarker center={[+f.lat, +f.lng]} radius={9} pathOptions={{ color: '#fff', weight: 3, fillColor: '#f59e0b', fillOpacity: 1 }} />}
+              {located.map((s) => <CircleMarker key={s.id} center={[s.lat, s.lng]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#a9b6cf', fillOpacity: 1 }}><Popup>{s.name}</Popup></CircleMarker>)}
+              {f.lat && f.lng && <CircleMarker center={[+f.lat, +f.lng]} radius={9} pathOptions={{ color: '#fff', weight: 3, fillColor: '#f59e0b', fillOpacity: 1 }} />}
             </MapContainer>
           </div>
           <div className="mt-3 grid grid-cols-3 gap-3">
-            <Field label="Latitude"><input value={f.lat} onChange={(e) => setF({ ...f, lat: e.target.value })} className={inputCls} /></Field>
+            <Field label="Latitude" hint="Optional"><input value={f.lat} onChange={(e) => setF({ ...f, lat: e.target.value })} className={inputCls} /></Field>
             <Field label="Longitude"><input value={f.lng} onChange={(e) => setF({ ...f, lng: e.target.value })} className={inputCls} /></Field>
             <Field label="Site share" hint="Relative size"><input value={f.weight} onChange={(e) => setF({ ...f, weight: e.target.value })} className={inputCls} /></Field>
           </div>

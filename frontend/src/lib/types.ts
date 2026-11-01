@@ -160,8 +160,8 @@ export interface Site {
   id: string
   seq: number
   name: string
-  lat: number
-  lng: number
+  lat: number | null
+  lng: number | null
   geofenceM: number
   weight: number
   physical: number
@@ -279,8 +279,8 @@ export interface TrailEntry {
 }
 
 export interface SubmissionDetail extends Submission {
-  siteLat: number
-  siteLng: number
+  siteLat: number | null
+  siteLng: number | null
   geofenceM: number
   trail: TrailEntry[]
   media: MediaItem[]
@@ -365,8 +365,8 @@ export interface SiteDraft {
   name: string
   sectionId: number
   districtId: number
-  lat: number
-  lng: number
+  lat?: number | null
+  lng?: number | null
   geofenceM?: number
   weight?: number
 }
